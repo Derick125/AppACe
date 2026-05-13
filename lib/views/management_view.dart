@@ -7,6 +7,10 @@ import '../controllers/auth_controller.dart';
 import '../controllers/product_controller.dart';
 import '../models/produto.dart';
 
+/// Painel do Administrador (Gerenciamento de Inventário).
+/// 
+/// Restrita para usuários autenticados, esta tela lista todos os produtos num formato
+/// de tabela/lista, permitindo Inserção, Edição e Exclusão (CRUD) de produtos no Firestore.
 class ManagementView extends ConsumerStatefulWidget {
   const ManagementView({super.key});
 

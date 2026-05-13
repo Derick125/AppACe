@@ -3,6 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../controllers/auth_controller.dart';
 
+/// Tela de Autenticação (Acesso Restrito).
+/// 
+/// Apresenta o formulário de e-mail e senha. Utiliza o [AuthController] 
+/// para validar as credenciais junto ao Firebase Auth. Caso os dados sejam
+/// válidos, o próprio sistema de rotas no [MainLayout] reage à mudança de estado.
 class LoginView extends ConsumerStatefulWidget {
   const LoginView({super.key});
 

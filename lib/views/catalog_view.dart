@@ -6,6 +6,11 @@ import '../repositories/firebase_repository.dart';
 import '../models/produto.dart';
 import 'widgets/product_card.dart';
 
+/// Tela principal do aplicativo (Catálogo/Vitrine).
+/// 
+/// Esta tela escuta o [produtosProvider] para exibir em tempo real todos
+/// os produtos armazenados no Firestore. Exibe um [GridView] de [ProductCard]s.
+/// Possui também um gerador automático de dados para testes na ausência de produtos.
 class CatalogView extends ConsumerWidget {
   const CatalogView({super.key});
 

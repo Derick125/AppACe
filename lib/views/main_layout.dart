@@ -4,9 +4,15 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../controllers/auth_controller.dart';
 import 'catalog_view.dart';
 import 'account_view.dart';
+import 'account_view.dart';
 import 'login_view.dart';
 import 'management_view.dart';
 
+/// Layout base da aplicação que contém a [BottomNavigationBar].
+/// 
+/// Ele controla a navegação raiz entre o Catálogo, Conta e Área Restrita (Admin).
+/// Ele também reage dinamicamente ao estado de autenticação para decidir qual
+/// tela exibir na aba de Admin.
 class MainLayout extends ConsumerStatefulWidget {
   const MainLayout({super.key});
 

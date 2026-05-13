@@ -4,6 +4,11 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/produto.dart';
 
+/// Tela de Detalhes do Produto.
+/// 
+/// Mostra informações expandidas de uma peça de roupa (tamanho, preço, foto ampliada).
+/// Inclui a lógica para redirecionar o cliente para o WhatsApp com uma mensagem
+/// pré-formatada demonstrando interesse no produto atual.
 class ProductDetailsView extends StatelessWidget {
   final Produto produto;
 
