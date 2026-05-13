@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "452522674652",
+    "project_id": "william-modas-shop-d6d04",
+    "storage_bucket": "william-modas-shop-d6d04.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:452522674652:android:29dba0b816144dfd5ee719",
+        "android_client_info": {
+          "package_name": "com.example.williammodasshop"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAsYR_rTdnOCNWk7nojL6wqJMr3qbE4_CU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
