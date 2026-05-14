@@ -236,9 +236,12 @@ class _AccountViewState extends ConsumerState<AccountView> {
             _telefoneC.text = appUser.telefone;
           }
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
-            child: Column(
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+                child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 // Avatar
@@ -482,6 +485,8 @@ class _AccountViewState extends ConsumerState<AccountView> {
                 const SizedBox(height: 32),
               ],
             ),
+          ),
+          ),
           );
         },
       ),

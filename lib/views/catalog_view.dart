@@ -6,6 +6,7 @@ import '../controllers/cart_controller.dart';
 import '../controllers/product_controller.dart';
 import 'widgets/app_drawer.dart';
 import 'widgets/product_card.dart';
+import 'widgets/product_search_delegate.dart';
 
 final selectedCategoryProvider = StateProvider<String>((ref) => 'Todos');
 final _categoriasDisponiveis = ['Todos', 'Blusas', 'Calças', 'Shorts', 'Sapatos', 'Conjuntos', 'Acessórios', 'Outros'];
@@ -129,38 +130,54 @@ class CatalogView extends ConsumerWidget {
           Builder(
             builder: (context) {
               final isAdmin = ref.watch(currentUserProvider).value?.isAdmin ?? false;
-              if (isAdmin) return const SizedBox.shrink();
               final cartCount = ref.watch(cartTotalItemsProvider);
-              return Stack(
-                alignment: Alignment.center,
+              final produtosLista = ref.watch(produtosProvider).valueOrNull ?? [];
+              
+              return Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    icon: const Icon(LucideIcons.shoppingCart, color: Colors.black),
-                    onPressed: onGoToCart,
+                    icon: const Icon(LucideIcons.search, color: Colors.black),
+                    onPressed: () {
+                      showSearch(
+                        context: context,
+                        delegate: ProductSearchDelegate(produtosLista),
+                      );
+                    },
                   ),
-                  if (cartCount > 0)
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.black,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.white, width: 1.5),
+                  if (!isAdmin)
+                    Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        IconButton(
+                          icon: const Icon(LucideIcons.shoppingCart, color: Colors.black),
+                          onPressed: onGoToCart,
                         ),
-                        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                        child: Text(
-                          cartCount > 9 ? '9+' : '$cartCount',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 9,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
+                        if (cartCount > 0)
+                          Positioned(
+                            top: 4,
+                            right: 4,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.black,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: Colors.white, width: 1.5),
+                              ),
+                              constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                              child: Text(
+                                cartCount > 9 ? '9+' : '$cartCount',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
+                      ],
                     ),
                 ],
               );
@@ -245,8 +262,8 @@ class CatalogView extends ConsumerWidget {
                 }
                 return GridView.builder(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 220,
                     childAspectRatio: 0.58,
                     crossAxisSpacing: 16,
                     mainAxisSpacing: 16,

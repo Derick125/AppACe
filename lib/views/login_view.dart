@@ -255,9 +255,12 @@ class _LoginViewState extends ConsumerState<LoginView> {
     return Scaffold(
       backgroundColor: const Color(0xFFF7FAFD),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
-          child: Column(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
+              child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const SizedBox(height: 20),
@@ -519,6 +522,8 @@ class _LoginViewState extends ConsumerState<LoginView> {
             ],
           ),
         ),
+      ),
+      ),
       ),
     );
   }

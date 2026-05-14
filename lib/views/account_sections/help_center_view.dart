@@ -78,105 +78,110 @@ class HelpCenterView extends StatelessWidget {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1A1A1A),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                children: [
-                  const Icon(LucideIcons.messageCircle, color: Colors.white, size: 48),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Como podemos ajudar?',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1A1A1A),
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Fale diretamente com nossa equipe de suporte para resolver qualquer problema.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 14,
-                      color: Colors.white70,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton.icon(
-                      onPressed: () => _abrirWhatsAppSuporte(context),
-                      icon: const Icon(LucideIcons.messageSquare, color: Colors.black, size: 20),
-                      label: const Text(
-                        'Chamar no WhatsApp',
+                  child: Column(
+                    children: [
+                      const Icon(LucideIcons.messageCircle, color: Colors.white, size: 48),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Como podemos ajudar?',
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 16,
+                          fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: Colors.black,
+                          color: Colors.white,
                         ),
                       ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Fale diretamente com nossa equipe de suporte para resolver qualquer problema.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 14,
+                          color: Colors.white70,
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 24),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton.icon(
+                          onPressed: () => _abrirWhatsAppSuporte(context),
+                          icon: const Icon(LucideIcons.messageSquare, color: Colors.black, size: 20),
+                          label: const Text(
+                            'Chamar no WhatsApp',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 32),
+                const Text(
+                  'Perguntas Frequentes (FAQ)',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A1A),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: Column(
+                    children: [
+                      _buildFaqItem(
+                        'Como funciona o frete?',
+                        'O valor e o prazo do frete variam de acordo com o seu CEP. Você poderá confirmar os detalhes diretamente pelo WhatsApp ao concluir seu pedido.',
+                      ),
+                      const Divider(height: 1),
+                      _buildFaqItem(
+                        'Quais são as formas de pagamento?',
+                        'Aceitamos pagamentos via PIX, Cartão de Crédito e Boleto. O link de pagamento seguro é enviado a você durante a finalização da compra.',
+                      ),
+                      const Divider(height: 1),
+                      _buildFaqItem(
+                        'Posso trocar uma peça?',
+                        'Sim! Você tem até 7 dias corridos após o recebimento para solicitar a troca ou devolução de uma peça sem custo, desde que ela esteja com a etiqueta e sem sinais de uso.',
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 32),
+              ],
             ),
-            const SizedBox(height: 32),
-            const Text(
-              'Perguntas Frequentes (FAQ)',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1A1A1A),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
-              child: Column(
-                children: [
-                  _buildFaqItem(
-                    'Como funciona o frete?',
-                    'O valor e o prazo do frete variam de acordo com o seu CEP. Você poderá confirmar os detalhes diretamente pelo WhatsApp ao concluir seu pedido.',
-                  ),
-                  const Divider(height: 1),
-                  _buildFaqItem(
-                    'Quais são as formas de pagamento?',
-                    'Aceitamos pagamentos via PIX, Cartão de Crédito e Boleto. O link de pagamento seguro é enviado a você durante a finalização da compra.',
-                  ),
-                  const Divider(height: 1),
-                  _buildFaqItem(
-                    'Posso trocar uma peça?',
-                    'Sim! Você tem até 7 dias corridos após o recebimento para solicitar a troca ou devolução de uma peça sem custo, desde que ela esteja com a etiqueta e sem sinais de uso.',
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 32),
-          ],
+          ),
         ),
       ),
     );

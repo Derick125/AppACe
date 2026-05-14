@@ -7,8 +7,9 @@ import 'package:williammodasshop/views/product_details_view.dart';
 
 class ProductCard extends ConsumerWidget {
   final Produto produto;
+  final bool isSearch;
 
-  const ProductCard({super.key, required this.produto});
+  const ProductCard({super.key, required this.produto, this.isSearch = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,11 +40,13 @@ class ProductCard extends ConsumerWidget {
                       color: Colors.grey.shade200,
                     ),
                     child: Hero(
-                      tag: 'product_image_${produto.id}',
+                      tag: isSearch ? 'search_product_image_${produto.id}' : 'product_image_${produto.id}',
                       child: produto.imagemUrl.isNotEmpty
                           ? CachedNetworkImage(
                               imageUrl: produto.imagemUrl,
                               fit: BoxFit.cover,
+                              memCacheWidth: 400,
+                              memCacheHeight: 400,
                               placeholder: (context, url) => const Center(
                                 child: CircularProgressIndicator(color: Colors.black87),
                               ),
@@ -101,27 +104,30 @@ class ProductCard extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Builder(builder: (context) {
-                  final tamanhosDisponiveis = produto.estoqueTamanhos.entries
-                      .where((e) => e.value > 0)
-                      .map((e) => e.key)
-                      .toList();
-                  final texto = tamanhosDisponiveis.isEmpty
-                      ? 'Esgotado'
-                      : 'Disponível: ${tamanhosDisponiveis.join(' · ')}';
-                  return Text(
-                    texto,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 11,
-                      color: tamanhosDisponiveis.isEmpty
-                          ? const Color(0xFFC62828)
-                          : const Color(0xFF5F6368),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  );
-                }),
+                Expanded(
+                  child: Builder(builder: (context) {
+                    final tamanhosDisponiveis = produto.estoqueTamanhos.entries
+                        .where((e) => e.value > 0)
+                        .map((e) => e.key)
+                        .toList();
+                    final texto = tamanhosDisponiveis.isEmpty
+                        ? 'Esgotado'
+                        : 'Disponível: ${tamanhosDisponiveis.join(' · ')}';
+                    return Text(
+                      texto,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11,
+                        color: tamanhosDisponiveis.isEmpty
+                            ? const Color(0xFFC62828)
+                            : const Color(0xFF5F6368),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    );
+                  }),
+                ),
+                const SizedBox(width: 8),
                 Text(
                   'R\$ ${produto.preco.toStringAsFixed(2).replaceAll('.', ',')}',
                   style: const TextStyle(

@@ -151,14 +151,19 @@ class _ManagementViewState extends ConsumerState<ManagementView>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          // ===== ABA 1: PRODUTOS =====
-          _buildProdutosTab(produtosAsync),
-          // ===== ABA 2: PEDIDOS =====
-          _buildPedidosTab(pedidosAsync),
-        ],
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: TabBarView(
+            controller: _tabController,
+            children: [
+              // ===== ABA 1: PRODUTOS =====
+              _buildProdutosTab(produtosAsync),
+              // ===== ABA 2: PEDIDOS =====
+              _buildPedidosTab(pedidosAsync),
+            ],
+          ),
+        ),
       ),
       floatingActionButton: AnimatedBuilder(
         animation: _tabController,
@@ -599,13 +604,16 @@ class ProductFormSheetState extends ConsumerState<ProductFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.9,
-      decoration: const BoxDecoration(
-        color: Color(0xFFF7FAFD),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      child: Column(
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 800),
+        child: Container(
+          height: MediaQuery.of(context).size.height * 0.9,
+          decoration: const BoxDecoration(
+            color: Color(0xFFF7FAFD),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          ),
+          child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
@@ -956,6 +964,8 @@ class ProductFormSheetState extends ConsumerState<ProductFormSheet> {
             ),
           ),
         ],
+          ),
+        ),
       ),
     );
   }

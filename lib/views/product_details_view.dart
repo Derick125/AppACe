@@ -46,71 +46,6 @@ class _ProductDetailsViewState extends ConsumerState<ProductDetailsView> {
     ref.read(navigationProvider.notifier).state = 1;
   }
 
-  void _mostrarDialogCarrinho(BuildContext context, Produto produto) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 10),
-            const Icon(LucideIcons.shoppingBag, color: Color(0xFF1A1A1A), size: 64),
-            const SizedBox(height: 24),
-            const Text(
-              'Item Adicionado!',
-              style: TextStyle(fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              '${produto.nome} foi para o seu carrinho.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF5F6368)),
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(ctx); // fecha dialog
-                  Navigator.pop(context); // fecha produto
-                  ref.read(navigationProvider.notifier).state = 1; // vai pro carrinho
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1A1A1A),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  elevation: 0,
-                ),
-                child: const Text(
-                  'Ir para o Carrinho',
-                  style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: OutlinedButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                },
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFF1A1A1A)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: const Text(
-                  'Continuar Comprando',
-                  style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   Widget _buildSizeChip(String label, int estoque) {
     final bool isActive = _tamanhoSelecionado == label;
@@ -295,11 +230,14 @@ class _ProductDetailsViewState extends ConsumerState<ProductDetailsView> {
         ],
 
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
               padding: const EdgeInsets.only(bottom: 24.0),
               child: AspectRatio(
                 aspectRatio: 3 / 4,
@@ -317,6 +255,8 @@ class _ProductDetailsViewState extends ConsumerState<ProductDetailsView> {
                         ? CachedNetworkImage(
                             imageUrl: p.imagemUrl,
                             fit: BoxFit.cover,
+                            memCacheWidth: 800,
+                            memCacheHeight: 800,
                             placeholder: (context, url) => Container(
                               color: Colors.grey.shade200,
                               child: const Center(child: CircularProgressIndicator()),
@@ -528,7 +468,20 @@ class _ProductDetailsViewState extends ConsumerState<ProductDetailsView> {
           ],
         ),
       ),
-      bottomNavigationBar: _buildBottomBar(context, p),
+      ),
+      ),
+      bottomNavigationBar: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 800),
+            child: SizedBox(
+              width: MediaQuery.of(context).size.width > 800 ? 800 : MediaQuery.of(context).size.width,
+              child: _buildBottomBar(context, p),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -570,10 +523,16 @@ class _ProductDetailsViewState extends ConsumerState<ProductDetailsView> {
                               return;
                             }
 
-                            _mostrarDialogCarrinho(context, p);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Produto adicionado ao carrinho!'),
+                                backgroundColor: Color(0xFF25D366),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
                           },
                     icon: const Icon(LucideIcons.shoppingBag, size: 18),
-                    label: const Text('Carrinho', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600)),
+                    label: const Text('Adicionar no carrinho', style: TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600)),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFF1A1A1A),
                       side: const BorderSide(color: Color(0xFF1A1A1A), width: 1.5),

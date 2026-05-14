@@ -41,10 +41,15 @@ class OrdersView extends ConsumerWidget {
           // Ordena por data (mais recente primeiro)
           final sortedPedidos = [...pedidos]..sort((a, b) => b.dataCriacao.compareTo(a.dataCriacao));
           
-          return ListView.builder(
-            padding: const EdgeInsets.all(24),
-            itemCount: sortedPedidos.length,
-            itemBuilder: (_, i) => _PedidoCard(pedido: sortedPedidos[i], isAdmin: isAdmin),
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 800),
+              child: ListView.builder(
+                padding: const EdgeInsets.all(24),
+                itemCount: sortedPedidos.length,
+                itemBuilder: (_, i) => _PedidoCard(pedido: sortedPedidos[i], isAdmin: isAdmin),
+              ),
+            ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator(color: Colors.black)),
@@ -172,9 +177,12 @@ class _PedidoCard extends StatelessWidget {
                   children: [
                     const Icon(LucideIcons.user, size: 14, color: Color(0xFF5F6368)),
                     const SizedBox(width: 8),
-                    Text(
-                      'Cliente: ${pedido.userNome.isNotEmpty ? pedido.userNome : 'Desconhecido'}',
-                      style: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A)),
+                    Expanded(
+                      child: Text(
+                        'Cliente: ${pedido.userNome.isNotEmpty ? pedido.userNome : 'Desconhecido'}',
+                        style: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A)),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                 ),

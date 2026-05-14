@@ -151,140 +151,145 @@ class OrderDetailsView extends ConsumerWidget {
             ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Card de Status
-            GestureDetector(
-              onTap: isAdmin ? () => _mostrarSeletorDeStatus(context, ref, pedido) : null,
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: statusColor.withValues(alpha: 0.2)),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
-                      child: Icon(statusIcon, color: Colors.white, size: 24),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            pedido.statusLabel,
-                            style: TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.bold, color: statusColor),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Criado em $dataFormatada',
-                            style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: statusColor.withValues(alpha: 0.8)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (isAdmin)
-                      Icon(LucideIcons.chevronRight, color: statusColor.withValues(alpha: 0.6), size: 20),
-                  ],
-                ),
-              ),
-            ),
-
-            // Informação do Cliente (apenas admin)
-            if (isAdmin) ...[
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(LucideIcons.user, size: 18, color: Color(0xFF5F6368)),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            pedido.userNome.isNotEmpty ? pedido.userNome : 'Cliente',
-                            style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 14),
-                          ),
-                          Text(
-                            pedido.userEmail,
-                            style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xFF5F6368)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-
-            const SizedBox(height: 32),
-
-            // Itens do Pedido
-            const Text(
-              'ITENS DO PEDIDO',
-              style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF5F6368), letterSpacing: 1.1),
-            ),
-            const SizedBox(height: 16),
-            ...pedido.itens.map((item) => _buildItemTile(item)),
-
-            const Divider(height: 40),
-
-            // Resumo de Valores
-            const Text(
-              'RESUMO',
-              style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF5F6368), letterSpacing: 1.1),
-            ),
-            const SizedBox(height: 16),
-            _buildPriceRow('Subtotal', pedido.total),
-            _buildPriceRow('Entrega', 0.0, isFree: true),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Total', style: TextStyle(fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.bold)),
-                Text(
-                  'R\$ ${pedido.total.toStringAsFixed(2).replaceAll('.', ',')}',
-                  style: const TextStyle(fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
+                // Card de Status
+                GestureDetector(
+                  onTap: isAdmin ? () => _mostrarSeletorDeStatus(context, ref, pedido) : null,
+                  child: Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: statusColor.withValues(alpha: 0.2)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+                          child: Icon(statusIcon, color: Colors.white, size: 24),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                pedido.statusLabel,
+                                style: TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.bold, color: statusColor),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Criado em $dataFormatada',
+                                style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: statusColor.withValues(alpha: 0.8)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (isAdmin)
+                          Icon(LucideIcons.chevronRight, color: statusColor.withValues(alpha: 0.6), size: 20),
+                      ],
+                    ),
+                  ),
                 ),
+
+                // Informação do Cliente (apenas admin)
+                if (isAdmin) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(LucideIcons.user, size: 18, color: Color(0xFF5F6368)),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                pedido.userNome.isNotEmpty ? pedido.userNome : 'Cliente',
+                                style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 14),
+                              ),
+                              Text(
+                                pedido.userEmail,
+                                style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xFF5F6368)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 32),
+
+                // Itens do Pedido
+                const Text(
+                  'ITENS DO PEDIDO',
+                  style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF5F6368), letterSpacing: 1.1),
+                ),
+                const SizedBox(height: 16),
+                ...pedido.itens.map((item) => _buildItemTile(item)),
+
+                const Divider(height: 40),
+
+                // Resumo de Valores
+                const Text(
+                  'RESUMO',
+                  style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF5F6368), letterSpacing: 1.1),
+                ),
+                const SizedBox(height: 16),
+                _buildPriceRow('Subtotal', pedido.total),
+                _buildPriceRow('Entrega', 0.0, isFree: true),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Total', style: TextStyle(fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.bold)),
+                    Text(
+                      'R\$ ${pedido.total.toStringAsFixed(2).replaceAll('.', ',')}',
+                      style: const TextStyle(fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
+                    ),
+                  ],
+                ),
+
+                if (pedido.observacoes.isNotEmpty) ...[
+                  const Divider(height: 40),
+                  const Text(
+                    'OBSERVAÇÕES',
+                    style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF5F6368), letterSpacing: 1.1),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    pedido.observacoes,
+                    style: const TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF1A1A1A)),
+                  ),
+                ],
+
+                const SizedBox(height: 40),
               ],
             ),
-
-            if (pedido.observacoes.isNotEmpty) ...[
-              const Divider(height: 40),
-              const Text(
-                'OBSERVAÇÕES',
-                style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF5F6368), letterSpacing: 1.1),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                pedido.observacoes,
-                style: const TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF1A1A1A)),
-              ),
-            ],
-
-            const SizedBox(height: 40),
-          ],
+          ),
         ),
       ),
 

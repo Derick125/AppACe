@@ -79,10 +79,13 @@ class AddressesView extends ConsumerWidget {
             return _buildEmptyState(context);
           }
 
-          return ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            itemCount: enderecos.length,
-            itemBuilder: (context, index) {
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: ListView.builder(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                itemCount: enderecos.length,
+                itemBuilder: (context, index) {
               final end = enderecos[index];
               return Container(
                 margin: const EdgeInsets.only(bottom: 16),
@@ -163,6 +166,8 @@ class AddressesView extends ConsumerWidget {
                 ),
               );
             },
+          ),
+          ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator(color: Colors.black)),

@@ -264,19 +264,24 @@ class CartView extends ConsumerWidget {
       ),
       body: itens.isEmpty
           ? _buildEmptyCart(context, ref)
-          : Column(
-              children: [
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(24),
-                    itemCount: itens.length,
-                    itemBuilder: (context, index) {
-                      return _CartItemCard(item: itens[index]);
-                    },
-                  ),
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 800),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.all(24),
+                        itemCount: itens.length,
+                        itemBuilder: (context, index) {
+                          return _CartItemCard(item: itens[index]);
+                        },
+                      ),
+                    ),
+                    _buildOrderSummary(context, ref, totalValor),
+                  ],
                 ),
-                _buildOrderSummary(context, ref, totalValor),
-              ],
+              ),
             ),
     );
   }
@@ -577,14 +582,17 @@ class _EnderecoSelectorSheetState extends ConsumerState<_EnderecoSelectorSheet> 
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: EdgeInsets.fromLTRB(24, 24, 24, MediaQuery.of(context).padding.bottom + 24),
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
-      child: Column(
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 800),
+        child: Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: EdgeInsets.fromLTRB(24, 24, 24, MediaQuery.of(context).padding.bottom + 24),
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
+          child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -737,6 +745,8 @@ class _EnderecoSelectorSheetState extends ConsumerState<_EnderecoSelectorSheet> 
             ),
           ]
         ],
+          ),
+        ),
       ),
     );
   }
