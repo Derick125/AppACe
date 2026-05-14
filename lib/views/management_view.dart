@@ -2,10 +2,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import '../controllers/auth_controller.dart';
+import '../controllers/order_controller.dart';
 import '../controllers/product_controller.dart';
+import '../models/pedido.dart';
 import '../models/produto.dart';
+import '../repositories/firebase_repository.dart';
 
 /// Painel do Administrador (Gerenciamento de Inventário).
 /// 
@@ -18,10 +21,20 @@ class ManagementView extends ConsumerStatefulWidget {
   ConsumerState<ManagementView> createState() => _ManagementViewState();
 }
 
-class _ManagementViewState extends ConsumerState<ManagementView> {
-  void _logout() async {
-    await ref.read(authControllerProvider.notifier).logout();
-    // A navbar cuida de re-renderizar para LoginView
+class _ManagementViewState extends ConsumerState<ManagementView>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
   }
 
   void _showDeleteDialog(Produto produto) async {
@@ -78,13 +91,34 @@ class _ManagementViewState extends ConsumerState<ManagementView> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (context) => _ProductFormSheet(produto: produto),
+      builder: (context) => ProductFormSheet(produto: produto),
     );
+  }
+
+  Future<void> _gerarMocksFirebase() async {
+    final repo = ref.read(firebaseRepositoryProvider);
+    final mocks = [
+      Produto(id: '', nome: 'Camiseta Básica Preta', descricao: 'Algodão premium.', composicao: '100% Algodão', preco: 89.90, imagemUrl: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80', categoria: 'Blusas', estoqueTamanhos: {'P': 5, 'M': 10}, guiaMedidas: 'P: 68x50cm', dataCadastro: DateTime.now()),
+      Produto(id: '', nome: 'Calça Jeans Skinny', descricao: 'Jeans com elastano.', composicao: '98% Algodão, 2% Elastano', preco: 159.90, imagemUrl: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80', categoria: 'Calças', estoqueTamanhos: {'38': 2, '40': 4}, guiaMedidas: '38: Cintura 76cm', dataCadastro: DateTime.now()),
+      Produto(id: '', nome: 'Tênis Casual Branco', descricao: 'Couro sintético.', composicao: 'Couro Sintético', preco: 199.90, imagemUrl: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80', categoria: 'Sapatos', estoqueTamanhos: {'39': 1, '40': 3}, guiaMedidas: '39: 26cm', dataCadastro: DateTime.now()),
+      Produto(id: '', nome: 'Shorts de Linho', descricao: 'Ideal para o verão.', composicao: '100% Linho', preco: 79.90, imagemUrl: 'https://images.unsplash.com/photo-1591195853828-11db59a44f6b?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80', categoria: 'Shorts', estoqueTamanhos: {'M': 5, 'G': 2}, guiaMedidas: 'M: Cintura 80cm', dataCadastro: DateTime.now()),
+    ];
+
+    for (var mock in mocks) {
+      await repo.addProduto(mock, null);
+    }
+    
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('4 Mocks gerados com sucesso!')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final produtosAsync = ref.watch(produtosProvider);
+    final pedidosAsync = ref.watch(todosPedidosProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7FAFD),
@@ -92,73 +126,108 @@ class _ManagementViewState extends ConsumerState<ManagementView> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(LucideIcons.menu, color: Colors.black),
-          onPressed: () {},
-        ),
         title: const Text(
-          'William Modas',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
-            color: Colors.black,
-          ),
+          'Painel de Controle',
+          style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 20, color: Colors.black),
         ),
         actions: [
           IconButton(
-            icon: const Icon(LucideIcons.logOut, color: Colors.black),
-            onPressed: _logout,
-          )
+            icon: const Icon(LucideIcons.flaskConical, color: Colors.black),
+            tooltip: 'Gerar Dados de Teste',
+            onPressed: _gerarMocksFirebase,
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tabController,
+          labelColor: const Color(0xFF1A1A1A),
+          unselectedLabelColor: const Color(0xFF5F6368),
+          labelStyle: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 13),
+          unselectedLabelStyle: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w500, fontSize: 13),
+          indicatorColor: const Color(0xFF1A1A1A),
+          indicatorWeight: 2,
+          tabs: const [
+            Tab(icon: Icon(LucideIcons.boxes, size: 18), text: 'Produtos'),
+            Tab(icon: Icon(LucideIcons.clipboardList, size: 18), text: 'Pedidos'),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          // ===== ABA 1: PRODUTOS =====
+          _buildProdutosTab(produtosAsync),
+          // ===== ABA 2: PEDIDOS =====
+          _buildPedidosTab(pedidosAsync),
         ],
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-            child: Text(
-              'Gerenciar Produtos',
-              style: TextStyle(fontFamily: 'Inter', fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16.0),
-            child: Text(
-              'Controle total sobre o inventário da loja.',
-              style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF5F6368)),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: produtosAsync.when(
-              data: (produtos) {
+      floatingActionButton: AnimatedBuilder(
+        animation: _tabController,
+        builder: (context, _) {
+          if (_tabController.index != 0) return const SizedBox.shrink();
+          return FloatingActionButton.extended(
+            onPressed: () => _showProductForm(),
+            backgroundColor: const Color(0xFF1A1A1A),
+            elevation: 4,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            icon: const Icon(LucideIcons.plus, color: Colors.white, size: 20),
+            label: const Text('Novo Produto', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, color: Colors.white)),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildProdutosTab(AsyncValue<List<Produto>> produtosAsync) {
+    return produtosAsync.when(
+      data: (produtos) {
                 if (produtos.isEmpty) {
-                  return const Center(child: Text('Nenhum produto cadastrado.', style: TextStyle(fontFamily: 'Inter')));
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(LucideIcons.packageOpen, size: 64, color: Colors.grey.shade300),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Nenhum produto cadastrado.',
+                          style: TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF5F6368)),
+                        ),
+                      ],
+                    ),
+                  );
                 }
                 return ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                   itemCount: produtos.length,
                   itemBuilder: (context, index) {
                     final p = produtos[index];
+                    final totalEstoque = p.estoqueTamanhos.values.fold<int>(0, (sum, val) => sum + val);
+
                     return Container(
-                      margin: const EdgeInsets.only(bottom: 12),
+                      margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: Colors.grey.shade200),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.02),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.all(12.0),
+                        padding: const EdgeInsets.all(16.0),
                         child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             Container(
-                              width: 60,
-                              height: 60,
+                              width: 70,
+                              height: 70,
                               clipBehavior: Clip.antiAlias,
                               decoration: BoxDecoration(
-                                color: Colors.grey.shade200,
-                                borderRadius: BorderRadius.circular(8),
+                                color: Colors.grey.shade100,
+                                borderRadius: BorderRadius.circular(12),
                               ),
                               child: p.imagemUrl.isNotEmpty
                                   ? Image.network(p.imagemUrl, fit: BoxFit.cover)
@@ -171,25 +240,48 @@ class _ManagementViewState extends ConsumerState<ManagementView> {
                                 children: [
                                   Text(
                                     p.nome,
-                                    style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 16),
-                                    maxLines: 2,
+                                    style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1A1A1A)),
+                                    maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     'R\$ ${p.preco.toStringAsFixed(2).replaceAll('.', ',')}',
-                                    style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, color: Color(0xFF5F6368), fontSize: 14),
+                                    style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, color: Color(0xFF5F6368), fontSize: 13),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: totalEstoque > 0 ? const Color(0xFFE8F5E9) : const Color(0xFFFFEBEE),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      totalEstoque > 0 ? '$totalEstoque em estoque' : 'Esgotado',
+                                      style: TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: totalEstoque > 0 ? const Color(0xFF2E7D32) : const Color(0xFFC62828),
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                            IconButton(
-                              icon: const Icon(LucideIcons.pencil, size: 20),
-                              onPressed: () => _showProductForm(p),
-                            ),
-                            IconButton(
-                              icon: const Icon(LucideIcons.trash2, color: Color(0xFFC62828), size: 20),
-                              onPressed: () => _showDeleteDialog(p),
+                            Column(
+                              children: [
+                                IconButton(
+                                  icon: const Icon(LucideIcons.pencil, size: 20, color: Color(0xFF1A1A1A)),
+                                  onPressed: () => _showProductForm(p),
+                                  tooltip: 'Editar',
+                                ),
+                                IconButton(
+                                  icon: const Icon(LucideIcons.trash2, color: Color(0xFFC62828), size: 20),
+                                  onPressed: () => _showDeleteDialog(p),
+                                  tooltip: 'Excluir',
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -200,35 +292,206 @@ class _ManagementViewState extends ConsumerState<ManagementView> {
               },
               loading: () => const Center(child: CircularProgressIndicator(color: Colors.black)),
               error: (e, st) => Center(child: Text('Erro: $e')),
+            );
+  }
+
+  Widget _buildPedidosTab(AsyncValue<List<Pedido>> pedidosAsync) {
+    return pedidosAsync.when(
+      data: (pedidos) {
+        if (pedidos.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(LucideIcons.clipboardList, size: 64, color: Colors.grey.shade300),
+                const SizedBox(height: 16),
+                const Text('Nenhum pedido recebido ainda.', style: TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF5F6368))),
+              ],
+            ),
+          );
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.all(20),
+          itemCount: pedidos.length,
+          itemBuilder: (context, index) {
+            final pedido = pedidos[index];
+            return _AdminPedidoCard(pedido: pedido);
+          },
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator(color: Colors.black)),
+      error: (e, _) => Center(child: Text('Erro: $e')),
+    );
+  }
+}
+
+class _AdminPedidoCard extends ConsumerWidget {
+  final Pedido pedido;
+  const _AdminPedidoCard({required this.pedido});
+
+  static const _statusOptions = [
+    'pendente',
+    'confirmado',
+    'em_preparo',
+    'enviado',
+    'entregue',
+    'cancelado',
+  ];
+
+  static const _statusLabels = {
+    'pendente': 'Aguardando',
+    'confirmado': 'Confirmado',
+    'em_preparo': 'Em Preparo',
+    'enviado': 'Enviado',
+    'entregue': 'Entregue',
+    'cancelado': 'Cancelado',
+  };
+
+  static const _statusColors = {
+    'pendente': Color(0xFF5F6368),
+    'confirmado': Color(0xFF1565C0),
+    'em_preparo': Color(0xFFE65100),
+    'enviado': Color(0xFF4527A0),
+    'entregue': Color(0xFF2E7D32),
+    'cancelado': Color(0xFFC62828),
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final statusColor = _statusColors[pedido.status] ?? const Color(0xFF5F6368);
+    final dataFormatada = DateFormat('dd/MM/yyyy · HH:mm').format(pedido.dataCriacao);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10, offset: const Offset(0, 4))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header com cliente e data
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade50,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(pedido.userNome.isNotEmpty ? pedido.userNome : 'Cliente', style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 14)),
+                    Text(pedido.userEmail, style: const TextStyle(fontFamily: 'Inter', fontSize: 11, color: Color(0xFF5F6368))),
+                  ],
+                ),
+                Text(dataFormatada, style: const TextStyle(fontFamily: 'Inter', fontSize: 11, color: Color(0xFF5F6368))),
+              ],
+            ),
+          ),
+          // Itens resumidos
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ...pedido.itens.map((item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    '• ${item.produtoNome} (${item.tamanho}) x${item.quantidade}',
+                    style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xFF1A1A1A)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                )),
+                const SizedBox(height: 8),
+                Text('Total: R\$ ${pedido.total.toStringAsFixed(2).replaceAll('.', ',')}',
+                    style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 14)),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          // Status selector
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                  ),
+                  child: Text(
+                    _statusLabels[pedido.status] ?? 'Aguardando',
+                    style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 12, color: statusColor),
+                  ),
+                ),
+                DropdownButton<String>(
+                  value: pedido.status,
+                  underline: const SizedBox(),
+                  borderRadius: BorderRadius.circular(12),
+                  style: const TextStyle(fontFamily: 'Inter', color: Color(0xFF1A1A1A), fontSize: 13),
+                  hint: const Text('Alterar status', style: TextStyle(fontFamily: 'Inter', fontSize: 13)),
+                  items: _statusOptions.map((s) => DropdownMenuItem(
+                    value: s,
+                    child: Text(_statusLabels[s] ?? s),
+                  )).toList(),
+                  onChanged: (novoStatus) async {
+                    if (novoStatus == null || novoStatus == pedido.status) return;
+                    await ref.read(firebaseRepositoryProvider).atualizarStatusPedido(pedido.id, novoStatus);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Status atualizado: ${_statusLabels[novoStatus]}'),
+                          backgroundColor: const Color(0xFF1A1A1A),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ],
             ),
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showProductForm(),
-        backgroundColor: Colors.black,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        child: const Icon(LucideIcons.plus, color: Colors.white),
       ),
     );
   }
 }
 
-class _ProductFormSheet extends ConsumerStatefulWidget {
+
+class ProductFormSheet extends ConsumerStatefulWidget {
   final Produto? produto;
-  const _ProductFormSheet({this.produto});
+  const ProductFormSheet({super.key, this.produto});
 
   @override
-  ConsumerState<_ProductFormSheet> createState() => _ProductFormSheetState();
+  ConsumerState<ProductFormSheet> createState() => ProductFormSheetState();
 }
 
-class _ProductFormSheetState extends ConsumerState<_ProductFormSheet> {
+class ProductFormSheetState extends ConsumerState<ProductFormSheet> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nomeC;
   late TextEditingController _descC;
+  late TextEditingController _composicaoC;
+  late TextEditingController _guiaMedidasC;
   late TextEditingController _precoC;
-  String _tamanhoSelecionado = 'Selecione';
+  
+  final List<String> _tamanhosDisponiveis = ['PP', 'P', 'M', 'G', 'GG', '36', '38', '40', '42', '44', '46'];
+  final Map<String, TextEditingController> _estoqueControllers = {};
+
   bool _visivel = true;
+  bool _isDuplicado = false;
+  String _categoria = 'Outros';
+  final List<String> _categoriasDisponiveis = ['Blusas', 'Calças', 'Shorts', 'Sapatos', 'Conjuntos', 'Acessórios', 'Outros'];
+  String _genero = 'Unissex';
+  String _publico = 'Adulto';
   File? _imageFile;
   final _picker = ImagePicker();
 
@@ -238,10 +501,34 @@ class _ProductFormSheetState extends ConsumerState<_ProductFormSheet> {
     final p = widget.produto;
     _nomeC = TextEditingController(text: p?.nome ?? '');
     _descC = TextEditingController(text: p?.descricao ?? '');
+    _composicaoC = TextEditingController(text: p?.composicao ?? '');
+    _guiaMedidasC = TextEditingController(text: p?.guiaMedidas ?? '');
     _precoC = TextEditingController(text: p != null ? p.preco.toStringAsFixed(2).replaceAll('.', ',') : '');
-    if (p != null && p.tamanho.isNotEmpty) {
-      _tamanhoSelecionado = p.tamanho;
+    
+    for (var tamanho in _tamanhosDisponiveis) {
+      String valorEstoque = '';
+      if (p != null && p.estoqueTamanhos.containsKey(tamanho)) {
+        valorEstoque = p.estoqueTamanhos[tamanho].toString();
+      }
+      _estoqueControllers[tamanho] = TextEditingController(text: valorEstoque);
     }
+
+    _categoria = p?.categoria ?? 'Outros';
+    _genero = p?.genero ?? 'Unissex';
+    _publico = p?.publico ?? 'Adulto';
+  }
+
+  @override
+  void dispose() {
+    _nomeC.dispose();
+    _descC.dispose();
+    _composicaoC.dispose();
+    _guiaMedidasC.dispose();
+    _precoC.dispose();
+    for (var controller in _estoqueControllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
   }
 
   Future<void> _pickImage(ImageSource src) async {
@@ -253,21 +540,57 @@ class _ProductFormSheetState extends ConsumerState<_ProductFormSheet> {
 
   void _salvar() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_tamanhoSelecionado == 'Selecione') return;
+
+    Map<String, int> estoqueSalvar = {};
+    for (var tamanho in _tamanhosDisponiveis) {
+      final texto = _estoqueControllers[tamanho]!.text.trim();
+      if (texto.isNotEmpty) {
+        final qtd = int.tryParse(texto);
+        if (qtd != null) {
+          if (qtd < 0) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('O estoque não pode ser negativo.')),
+            );
+            return;
+          }
+          estoqueSalvar[tamanho] = qtd;
+        }
+      }
+    }
+
+    if (estoqueSalvar.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Informe o estoque de pelo menos um tamanho.')),
+      );
+      return;
+    }
+
+    final precoParse = double.tryParse(_precoC.text.replaceAll(',', '.'));
+    if (precoParse == null || precoParse <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Informe um preço válido e maior que zero.')),
+      );
+      return;
+    }
 
     final p = Produto(
       id: widget.produto?.id ?? '',
-      nome: _nomeC.text,
-      descricao: _descC.text,
-      tamanho: _tamanhoSelecionado,
+      nome: _nomeC.text.trim(),
+      descricao: _descC.text.trim(),
+      composicao: _composicaoC.text.trim(),
+      guiaMedidas: _guiaMedidasC.text.trim(),
+      estoqueTamanhos: estoqueSalvar,
       preco: double.parse(_precoC.text.replaceAll(',', '.')),
       imagemUrl: widget.produto?.imagemUrl ?? '',
       dataCadastro: widget.produto?.dataCadastro ?? DateTime.now(),
+      categoria: _categoria,
+      genero: _genero,
+      publico: _publico,
     );
 
     Navigator.pop(context); // close sheet
 
-    if (widget.produto == null) {
+    if (widget.produto == null || _isDuplicado) {
       await ref.read(productControllerProvider.notifier).addProduto(p, _imageFile);
     } else {
       await ref.read(productControllerProvider.notifier).updateProduto(p.id, p.toMap(), _imageFile);
@@ -290,11 +613,128 @@ class _ProductFormSheetState extends ConsumerState<_ProductFormSheet> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 IconButton(icon: const Icon(LucideIcons.x), onPressed: () => Navigator.pop(context)),
-                const Text('Adicionar Produto', style: TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.bold)),
-                IconButton(icon: const Icon(LucideIcons.moreVertical), onPressed: () {}),
-              ],
-            ),
-          ),
+                 Text(
+                   widget.produto == null ? 'Adicionar Produto' : 'Editar Produto', 
+                   style: const TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.bold)
+                 ),
+                 PopupMenuButton<String>(
+                   tooltip: 'Mais opções',
+                   icon: const Icon(LucideIcons.moreVertical),
+                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                   onSelected: (value) async {
+                     if (value == 'excluir' && widget.produto != null) {
+                       final confirm = await showDialog<bool>(
+                         context: context,
+                         builder: (ctx) => AlertDialog(
+                           title: const Text('Excluir Produto?'),
+                           content: const Text('Esta ação é permanente.'),
+                           actions: [
+                             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+                             TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Excluir', style: TextStyle(color: Colors.red))),
+                           ],
+                         ),
+                       );
+                       if (confirm == true) {
+                         // Primeiro fechamos o modal para dar feedback imediato de saída
+                         if (context.mounted) Navigator.pop(context);
+                         
+                         // Depois executamos a exclusão no backend
+                         await ref.read(productControllerProvider.notifier).deleteProduto(widget.produto!.id, widget.produto!.imagemUrl);
+                         
+                         if (context.mounted) {
+                           ScaffoldMessenger.of(context).showSnackBar(
+                             const SnackBar(
+                               content: Text('🗑️ Produto removido com sucesso.'),
+                               behavior: SnackBarBehavior.floating,
+                               backgroundColor: Color(0xFF1A1A1A),
+                             ),
+                           );
+                         }
+                       }
+                     } else if (value == 'duplicar' && widget.produto != null) {
+                       // Lógica de duplicação: mantemos os dados mas tratamos como um novo produto
+                       showDialog(
+                         context: context,
+                         builder: (ctx) => AlertDialog(
+                           title: const Text('Duplicar Produto?'),
+                           content: const Text('O formulário será mantido, mas as imagens e o ID serão reiniciados para salvar como um novo item.'),
+                           actions: [
+                             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+                             TextButton(
+                               onPressed: () {
+                                 Navigator.pop(ctx);
+                                 // Aciona a lógica de duplicação limpando os dados "originais"
+                                 setState(() {
+                                   _isDuplicado = true;
+                                   _imageFile = null; // Reinicia imagem para garantir que não use a antiga
+                                   if (context.mounted) {
+                                     ScaffoldMessenger.of(context).showSnackBar(
+                                       const SnackBar(content: Text('🏷️ Modo Duplicação: Altere os dados e salve como novo.')),
+                                     );
+                                   }
+                                 });
+                               }, 
+                               child: const Text('Duplicar')
+                             ),
+                           ],
+                         ),
+                       );
+                     } else if (value == 'limpar') {
+                        setState(() {
+                          _nomeC.clear();
+                          _descC.clear();
+                          _composicaoC.clear();
+                          _guiaMedidasC.clear();
+                          _precoC.clear();
+                          _imageFile = null;
+                          _isDuplicado = false;
+                          for (var c in _estoqueControllers.values) {
+                            c.clear();
+                          }
+                        });
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Formulário limpo.')),
+                        );
+                     }
+                   },
+                   itemBuilder: (context) => [
+                     if (widget.produto != null)
+                      const PopupMenuItem(
+                        value: 'duplicar',
+                        child: Row(
+                          children: [
+                            Icon(LucideIcons.copy, size: 18),
+                            SizedBox(width: 12),
+                            Text('Duplicar Produto'),
+                          ],
+                        ),
+                      ),
+                     if (widget.produto != null)
+                      const PopupMenuItem(
+                        value: 'excluir',
+                        child: Row(
+                          children: [
+                            Icon(LucideIcons.trash2, size: 18, color: Colors.red),
+                            SizedBox(width: 12),
+                            Text('Excluir Produto', style: TextStyle(color: Colors.red)),
+                          ],
+                        ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'limpar',
+                        child: Row(
+                          children: [
+                            Icon(LucideIcons.eraser, size: 18),
+                            SizedBox(width: 12),
+                            Text('Limpar Formulário'),
+                          ],
+                        ),
+                      ),
+                   ],
+                 ),
+               ],
+             ),
+           ),
           const Divider(height: 1),
           Expanded(
             child: SingleChildScrollView(
@@ -363,24 +803,54 @@ class _ProductFormSheetState extends ConsumerState<_ProductFormSheet> {
                       decoration: const InputDecoration(hintText: 'Detalhes sobre tecido, caimento e estilo...', border: OutlineInputBorder()),
                     ),
                     const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
+                    const Text('Composição', style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _composicaoC,
+                      decoration: const InputDecoration(hintText: 'Ex: 100% Algodão', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('Guia de Medidas (Opcional)', style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _guiaMedidasC,
+                      maxLines: 2,
+                      decoration: const InputDecoration(hintText: 'Ex: P: Busto 88cm | M: Busto 92cm...', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 24),
+                    const Text('Estoque por Tamanho', style: TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    const Text('Deixe em branco os tamanhos não disponíveis.', style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: Colors.grey)),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 16,
+                      children: _tamanhosDisponiveis.map((tamanho) {
+                        return SizedBox(
+                          width: 80,
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              const Text('Tamanho', style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 8),
-                              DropdownButtonFormField<String>(
-                                initialValue: _tamanhoSelecionado,
-                                decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12)),
-                                items: ['Selecione', 'P', 'M', 'G', 'GG', 'Único'].map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontFamily: 'Inter')))).toList(),
-                                onChanged: (v) => setState(() => _tamanhoSelecionado = v!),
+                              Text(tamanho, style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 4),
+                              TextFormField(
+                                controller: _estoqueControllers[tamanho],
+                                keyboardType: TextInputType.number,
+                                textAlign: TextAlign.center,
+                                decoration: const InputDecoration(
+                                  hintText: '0',
+                                  border: OutlineInputBorder(),
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                        const SizedBox(width: 16),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 24),
+                    Row(
+                      children: [
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -391,9 +861,46 @@ class _ProductFormSheetState extends ConsumerState<_ProductFormSheet> {
                                 controller: _precoC,
                                 keyboardType: TextInputType.number,
                                 decoration: const InputDecoration(prefixText: 'R\$ ', border: OutlineInputBorder()),
-                                validator: (v) => v!.isEmpty ? 'Obrigatório' : null,
+                                validator: (v) {
+                                  if (v == null || v.isEmpty) return 'Obrigatório';
+                                  final numValue = double.tryParse(v.replaceAll(',', '.'));
+                                  if (numValue == null || numValue <= 0) return 'Preço inválido';
+                                  return null;
+                                },
                               ),
                             ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    const SizedBox(height: 24),
+                    const Text('Categorização', style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: _categoria,
+                      decoration: const InputDecoration(labelText: 'Departamento (Categoria)', border: OutlineInputBorder()),
+                      items: _categoriasDisponiveis.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                      onChanged: (v) => setState(() => _categoria = v!),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _genero,
+                            decoration: const InputDecoration(labelText: 'Gênero', border: OutlineInputBorder()),
+                            items: ['Masculino', 'Feminino', 'Unissex'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                            onChanged: (v) => setState(() => _genero = v!),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _publico,
+                            decoration: const InputDecoration(labelText: 'Público', border: OutlineInputBorder()),
+                            items: ['Adulto', 'Infantil'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                            onChanged: (v) => setState(() => _publico = v!),
                           ),
                         ),
                       ],
@@ -411,26 +918,38 @@ class _ProductFormSheetState extends ConsumerState<_ProductFormSheet> {
                       ],
                     ),
                     const SizedBox(height: 32),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: ElevatedButton(
-                        onPressed: _salvar,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.black,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text('SALVAR', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1.2)),
-                            SizedBox(width: 8),
-                            Icon(LucideIcons.check, color: Colors.white, size: 20),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 32),
+                     SizedBox(
+                       width: double.infinity,
+                       height: 50,
+                       child: ElevatedButton(
+                         onPressed: _salvar,
+                         style: ElevatedButton.styleFrom(
+                           backgroundColor: Colors.black,
+                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                         ),
+                         child: const Row(
+                           mainAxisAlignment: MainAxisAlignment.center,
+                           children: [
+                             Text('SALVAR', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1.2)),
+                             SizedBox(width: 8),
+                             Icon(LucideIcons.check, color: Colors.white, size: 20),
+                           ],
+                         ),
+                       ),
+                     ),
+                     const SizedBox(height: 12),
+                     SizedBox(
+                       width: double.infinity,
+                       height: 50,
+                       child: TextButton(
+                         onPressed: () => Navigator.pop(context),
+                         style: TextButton.styleFrom(
+                           foregroundColor: Colors.black54,
+                         ),
+                         child: const Text('CANCELAR', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+                       ),
+                     ),
+                     const SizedBox(height: 32),
                   ],
                 ),
               ),

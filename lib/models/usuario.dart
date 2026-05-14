@@ -1,76 +1,37 @@
-abstract class Usuario {
+class AppUser {
   final String id;
   final String nome;
   final String email;
-
-  Usuario({required this.id, required this.nome, required this.email});
-
-  void login();
-  void logout();
-}
-
-class Cliente extends Usuario {
+  final String role; // 'client' ou 'admin'
   final String telefone;
 
-  Cliente({
-    required super.id,
-    required super.nome,
-    required super.email,
-    required this.telefone,
+  AppUser({
+    required this.id,
+    required this.nome,
+    required this.email,
+    required this.role,
+    this.telefone = '',
   });
 
-  @override
-  void login() {
-    // Implementação de login para cliente se aplicável
+  bool get isAdmin => role == 'admin';
+  bool get isClient => role == 'client';
+
+  Map<String, dynamic> toMap() {
+    return {
+      'nome': nome,
+      'email': email,
+      'role': role,
+      'telefone': telefone,
+    };
   }
 
-  @override
-  void logout() {
-    // Implementação de logout para cliente se aplicável
-  }
-
-  void visualizarCatalogo() {
-    // Implementação
-  }
-
-  void verDetalhes() {
-    // Implementação
-  }
-
-  void solicitarCompra() {
-    // Implementação
-  }
-}
-
-class Administrador extends Usuario {
-  final int nivelAcesso;
-
-  Administrador({
-    required super.id,
-    required super.nome,
-    required super.email,
-    required this.nivelAcesso,
-  });
-
-  @override
-  void login() {
-    // Implementação de login para admin
-  }
-
-  @override
-  void logout() {
-    // Implementação de logout para admin
-  }
-
-  void cadastrarProduto() {
-    // Implementação
-  }
-
-  void editarProduto() {
-    // Implementação
-  }
-
-  void removerProduto() {
-    // Implementação
+  factory AppUser.fromMap(Map<String, dynamic> map, String documentId) {
+    return AppUser(
+      id: documentId,
+      nome: map['nome'] ?? '',
+      email: map['email'] ?? '',
+      role: map['role'] ?? 'client',
+      telefone: map['telefone'] ?? '',
+    );
   }
 }

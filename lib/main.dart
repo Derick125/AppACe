@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_options.dart';
+import 'providers/shared_prefs_provider.dart';
 import 'views/splash_view.dart';
 
 /// Ponto de entrada principal da aplicação "William Modas".
@@ -14,8 +16,18 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
   
+  // Carrega o armazenamento local de forma assíncrona antes do app iniciar.
+  final sharedPrefs = await SharedPreferences.getInstance();
+
   // Inicia o app encapsulado no ProviderScope, obrigatório para o gerenciamento de estado do Riverpod.
-  runApp(const ProviderScope(child: MyApp()));
+  runApp(
+    ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(sharedPrefs),
+      ],
+      child: const MyApp(),
+    ),
+  );
 }
 
 /// Widget raiz da aplicação responsável pela configuração de roteamento e temas.

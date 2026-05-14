@@ -4,7 +4,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import '../models/pedido.dart';
 import '../models/produto.dart';
+import '../models/usuario.dart';
+import '../models/endereco.dart';
 
 /// Provider global que injeta a dependência do repositório do Firebase.
 /// Concentra as instâncias do Auth, Firestore e Storage em um único local.
@@ -49,9 +52,159 @@ class FirebaseRepository {
     );
   }
 
+  /// Cadastra um novo usuário no Firebase Auth e cria seu documento no Firestore.
+  Future<UserCredential> signUp({
+    required String email,
+    required String password,
+    required String nome,
+    required String telefone,
+    required String role,
+  }) async {
+    final userCredential = await _auth.createUserWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+
+    if (userCredential.user != null) {
+      final user = AppUser(
+        id: userCredential.user!.uid,
+        nome: nome,
+        email: email,
+        telefone: telefone,
+        role: role,
+      );
+
+      await _firestore.collection('users').doc(user.id).set(user.toMap());
+    }
+
+    return userCredential;
+  }
+
+  /// Busca os dados completos do usuário no Firestore (incluindo a role).
+  Future<AppUser?> getUser(String uid) async {
+    final doc = await _firestore.collection('users').doc(uid).get();
+    if (doc.exists && doc.data() != null) {
+      return AppUser.fromMap(doc.data()!, doc.id);
+    }
+    return null;
+  }
+
   /// Encerra a sessão ativa do usuário atual no dispositivo.
   Future<void> signOut() async {
     await _auth.signOut();
+  }
+
+  /// Atualiza campos específicos do perfil do usuário no Firestore (cria se não existir).
+  Future<void> updateUserProfile(String uid, Map<String, dynamic> data) async {
+    await _firestore.collection('users').doc(uid).set(data, SetOptions(merge: true));
+  }
+
+  // ==========================================
+  // ENDEREÇOS
+  // ==========================================
+
+  /// Adiciona um novo endereço à subcoleção do usuário.
+  Future<void> addEndereco(String uid, Endereco endereco) async {
+    await _firestore
+        .collection('users')
+        .doc(uid)
+        .collection('enderecos')
+        .add(endereco.toMap());
+  }
+
+  /// Atualiza um endereço existente na subcoleção do usuário.
+  Future<void> updateEndereco(String uid, Endereco endereco) async {
+    await _firestore
+        .collection('users')
+        .doc(uid)
+        .collection('enderecos')
+        .doc(endereco.id)
+        .update(endereco.toMap());
+  }
+
+  /// Remove um endereço da subcoleção do usuário.
+  Future<void> deleteEndereco(String uid, String enderecoId) async {
+    await _firestore
+        .collection('users')
+        .doc(uid)
+        .collection('enderecos')
+        .doc(enderecoId)
+        .delete();
+  }
+
+  /// Retorna um Stream em tempo real da lista de endereços do usuário.
+  Stream<List<Endereco>> getUserEnderecos(String uid) {
+    return _firestore
+        .collection('users')
+        .doc(uid)
+        .collection('enderecos')
+        .snapshots()
+        .map((snapshot) {
+      return snapshot.docs
+          .map((doc) => Endereco.fromMap(doc.data(), doc.id))
+          .toList();
+    });
+  }
+
+  // ==========================================
+  // PEDIDOS
+  // ==========================================
+
+  /// Cria um pedido no Firestore e desconta o estoque de cada item atomicamente.
+  Future<String> criarPedido(Pedido pedido) async {
+    // 1. Adiciona o pedido e obtém o ID gerado
+    final docRef = await _firestore.collection('pedidos').add(pedido.toMap());
+
+    // 2. Desconta o estoque de cada item via transação atômica
+    await _firestore.runTransaction((transaction) async {
+      for (final item in pedido.itens) {
+        final produtoRef = _firestore.collection('produtos').doc(item.produtoId);
+        final snap = await transaction.get(produtoRef);
+        if (!snap.exists) continue;
+
+        final estoqueRaw = Map<String, dynamic>.from(
+          (snap.data()?['estoqueTamanhos'] as Map<String, dynamic>?) ?? {},
+        );
+        final estoqueAtual = (estoqueRaw[item.tamanho] as num?)?.toInt() ?? 0;
+        final novoEstoque = (estoqueAtual - item.quantidade).clamp(0, 99999);
+        estoqueRaw[item.tamanho] = novoEstoque;
+        transaction.update(produtoRef, {'estoqueTamanhos': estoqueRaw});
+      }
+    });
+
+    return docRef.id;
+  }
+
+  /// Stream de pedidos do usuário logado, ordenados do mais recente para o mais antigo.
+  Stream<List<Pedido>> getUserPedidos(String userId) {
+    return _firestore
+        .collection('pedidos')
+        .where('userId', isEqualTo: userId)
+        .snapshots()
+        .map((snap) {
+      final pedidos = snap.docs
+          .map((doc) => Pedido.fromMap(doc.data(), doc.id))
+          .toList();
+      // Ordenação manual para evitar erro de índice composto no Firebase
+      pedidos.sort((a, b) => b.dataCriacao.compareTo(a.dataCriacao));
+      return pedidos;
+    });
+  }
+
+  /// Stream de TODOS os pedidos (admin), ordenados do mais recente para o mais antigo.
+  Stream<List<Pedido>> getTodosPedidos() {
+    return _firestore
+        .collection('pedidos')
+        .orderBy('dataCriacao', descending: true)
+        .snapshots()
+        .map((snap) => snap.docs
+            .map((doc) => Pedido.fromMap(doc.data(), doc.id))
+            .toList());
+  }
+
+  /// Atualiza o status de um pedido (uso do admin).
+  Future<void> atualizarStatusPedido(String pedidoId, String novoStatus) async {
+    await _firestore.collection('pedidos').doc(pedidoId).update({'status': novoStatus});
   }
 
   // ==========================================
@@ -93,22 +246,42 @@ class FirebaseRepository {
       id: produto.id,
       nome: produto.nome,
       descricao: produto.descricao,
-      tamanho: produto.tamanho,
+      composicao: produto.composicao,
+      guiaMedidas: produto.guiaMedidas,
+      estoqueTamanhos: produto.estoqueTamanhos,
       preco: produto.preco,
       imagemUrl: imageUrl,
       dataCadastro: produto.dataCadastro,
+      genero: produto.genero,
+      publico: produto.publico,
     );
 
-    await _firestore.collection('produtos').add(newProduto.toMap());
+    final map = newProduto.toMap();
+    // Substitui dataCadastro e seta dataAtualizacao com o timestamp real do servidor
+    map['dataCadastro'] = FieldValue.serverTimestamp();
+    map['dataAtualizacao'] = FieldValue.serverTimestamp();
+    await _firestore.collection('produtos').add(map);
   }
 
   /// Modifica partes específicas (data) de um documento existente.
   /// Se o administrador escolheu uma imagem nova, faz o upload e anexa a nova URL ao dicionário de dados.
   Future<void> updateProduto(String id, Map<String, dynamic> data, File? newImage) async {
     if (newImage != null) {
+      final oldImageUrl = data['imagemUrl'] as String?;
       final String newImageUrl = await uploadImage(newImage);
       data['imagemUrl'] = newImageUrl;
+
+      if (oldImageUrl != null && oldImageUrl.isNotEmpty) {
+        try {
+          final Reference ref = _storage.refFromURL(oldImageUrl);
+          await ref.delete();
+        } catch (e) {
+          // Ignorar erro se a imagem não existir mais
+        }
+      }
     }
+    // Registra automaticamente o horário da última modificação
+    data['dataAtualizacao'] = FieldValue.serverTimestamp();
     await _firestore.collection('produtos').doc(id).update(data);
   }
 
