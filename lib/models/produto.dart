@@ -7,12 +7,19 @@ class Produto {
   final String descricao;
   final String composicao;
   final String guiaMedidas;
+
+  /// Estoque por tamanho: `{ "P": 3, "M": 0, "G": 5 }`.
+  /// Valor zero significa esgotado para aquele tamanho.
   final Map<String, int> estoqueTamanhos;
+
   final double preco;
   final String imagemUrl;
   final DateTime dataCadastro;
+
+  /// Última vez que o produto foi editado pelo admin.
+  /// Usado para exibir o badge "ATUALIZADO" no card.
   final DateTime? dataAtualizacao;
-  
+
   // Categorização
   final String categoria;
   final String genero;
@@ -34,18 +41,16 @@ class Produto {
     this.publico = 'Adulto',
   });
 
-  /// Retorna true se o produto foi criado nos últimos 7 dias
-  bool get isNovo {
-    final agora = DateTime.now();
-    return agora.difference(dataCadastro).inDays <= 7;
-  }
+  /// Retorna `true` se o produto foi cadastrado nos últimos 7 dias.
+  bool get isNovo => DateTime.now().difference(dataCadastro).inDays <= 7;
 
   factory Produto.fromMap(Map<String, dynamic> map, String documentId) {
-    Map<String, int> estoque;
+    // Compatibilidade com registros antigos que usavam campo 'tamanho' (string única)
+    final Map<String, int> estoque;
     if (map.containsKey('estoqueTamanhos') && map['estoqueTamanhos'] != null) {
-      estoque = Map<String, int>.from(map['estoqueTamanhos']);
+      estoque = Map<String, int>.from(map['estoqueTamanhos'] as Map);
     } else {
-      String tamanhoAntigo = map['tamanho'] ?? 'Único';
+      final tamanhoAntigo = map['tamanho'] as String? ?? 'Único';
       estoque = {tamanhoAntigo: 1};
     }
 
@@ -56,7 +61,7 @@ class Produto {
       composicao: map['composicao'] ?? '',
       guiaMedidas: map['guiaMedidas'] ?? '',
       estoqueTamanhos: estoque,
-      preco: (map['preco'] ?? 0.0).toDouble(),
+      preco: (map['preco'] as num?)?.toDouble() ?? 0.0,
       imagemUrl: map['imagemUrl'] ?? '',
       dataCadastro: map['dataCadastro'] != null
           ? (map['dataCadastro'] as Timestamp).toDate()
@@ -70,20 +75,18 @@ class Produto {
     );
   }
 
-  Map<String, dynamic> toMap() {
-    return {
-      'nome': nome,
-      'descricao': descricao,
-      'composicao': composicao,
-      'guiaMedidas': guiaMedidas,
-      'estoqueTamanhos': estoqueTamanhos,
-      'preco': preco,
-      'imagemUrl': imagemUrl,
-      'dataCadastro': dataCadastro,
-      'categoria': categoria,
-      'genero': genero,
-      'publico': publico,
-      'dataAtualizacao': dataAtualizacao,
-    };
-  }
+  Map<String, dynamic> toMap() => {
+        'nome': nome,
+        'descricao': descricao,
+        'composicao': composicao,
+        'guiaMedidas': guiaMedidas,
+        'estoqueTamanhos': estoqueTamanhos,
+        'preco': preco,
+        'imagemUrl': imagemUrl,
+        'dataCadastro': dataCadastro,
+        'categoria': categoria,
+        'genero': genero,
+        'publico': publico,
+        'dataAtualizacao': dataAtualizacao,
+      };
 }

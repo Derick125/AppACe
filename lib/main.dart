@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_options.dart';
 import 'providers/shared_prefs_provider.dart';
+import 'utils/app_theme.dart';
 import 'views/splash_view.dart';
 
 /// Ponto de entrada principal da aplicação "William Modas".
@@ -44,9 +45,23 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         fontFamily: 'Inter',
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF1A1A1A), // Preto padrão como base da paleta.
-          primary: const Color(0xFF1A1A1A),   // Cor primária para botões e componentes de destaque.
-          surface: const Color(0xFFF7FAFD),   // Cor de fundo do Scaffold (Gelo/Cinza super claro).
+          seedColor: AppColors.black,
+          primary: AppColors.black,
+          surface: AppColors.background,
+        ),
+        scaffoldBackgroundColor: AppColors.background,
+        textTheme: TextTheme(
+          displayLarge:  AppTextStyles.displayLarge,
+          displayMedium: AppTextStyles.displayMedium,
+          headlineLarge: AppTextStyles.headlineLarge,
+          headlineMedium: AppTextStyles.headlineMedium,
+          titleLarge:    AppTextStyles.titleLarge,
+          titleMedium:   AppTextStyles.titleMedium,
+          bodyLarge:     AppTextStyles.bodyLarge,
+          bodyMedium:    AppTextStyles.bodyMedium,
+          bodySmall:     AppTextStyles.bodySmall,
+          labelLarge:    AppTextStyles.labelLarge,
+          labelSmall:    AppTextStyles.labelSmall,
         ),
         useMaterial3: true,
       ),

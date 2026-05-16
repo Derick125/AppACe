@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+/// Item individual dentro de um pedido — produto, tamanho e quantidade comprados.
 class PedidoItem {
   final String produtoId;
   final String produtoNome;
@@ -17,6 +18,7 @@ class PedidoItem {
     required this.precoUnitario,
   });
 
+  /// Total do item: preço unitário × quantidade.
   double get subtotal => precoUnitario * quantidade;
 
   Map<String, dynamic> toMap() => {
@@ -38,14 +40,24 @@ class PedidoItem {
       );
 }
 
+/// Representa um pedido realizado por um cliente.
+///
+/// O campo [status] segue o ciclo:
+/// `pendente` → `confirmado` → `em_preparo` → `enviado` → `entregue`
+/// (ou `cancelado` a qualquer momento pelo admin).
 class Pedido {
   final String id;
   final String userId;
   final String userNome;
   final String userEmail;
   final List<PedidoItem> itens;
+
+  /// Valor total já incluindo o frete.
   final double total;
-  final String status; // pendente | confirmado | em_preparo | enviado | entregue | cancelado
+
+  /// Status atual: pendente | confirmado | em_preparo | enviado | entregue | cancelado
+  final String status;
+
   final DateTime dataCriacao;
   final String observacoes;
   final String enderecoEntrega;
@@ -65,21 +77,15 @@ class Pedido {
     this.valorFrete = 0.0,
   });
 
-  /// Rótulo legível do status em português
+  /// Rótulo legível do [status] em português para exibição na UI.
   String get statusLabel {
     switch (status) {
-      case 'confirmado':
-        return 'Confirmado';
-      case 'em_preparo':
-        return 'Em Preparo';
-      case 'enviado':
-        return 'Enviado';
-      case 'entregue':
-        return 'Entregue';
-      case 'cancelado':
-        return 'Cancelado';
-      default:
-        return 'Aguardando';
+      case 'confirmado': return 'Confirmado';
+      case 'em_preparo': return 'Em Preparo';
+      case 'enviado':    return 'Enviado';
+      case 'entregue':   return 'Entregue';
+      case 'cancelado':  return 'Cancelado';
+      default:           return 'Aguardando';
     }
   }
 

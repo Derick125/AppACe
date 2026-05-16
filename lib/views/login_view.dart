@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../controllers/auth_controller.dart';
 import '../repositories/firebase_repository.dart';
+import '../utils/app_theme.dart';
 import 'main_layout.dart';
 import 'register_view.dart';
 
@@ -24,18 +25,22 @@ class _LoginViewState extends ConsumerState<LoginView> {
   bool _rememberMe = false;
   bool _isAdminLogin = false;
 
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
   void _showErrorSnackbar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
           children: [
             const Icon(LucideIcons.alertCircle, color: Colors.white),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
-              child: Text(
-                message,
-                style: const TextStyle(fontFamily: 'Inter', color: Colors.white),
-              ),
+              child: Text(message, style: AppTextStyles.bodyMedium.copyWith(color: Colors.white)),
             ),
             IconButton(
               icon: const Icon(LucideIcons.x, color: Colors.white, size: 16),
@@ -43,10 +48,11 @@ class _LoginViewState extends ConsumerState<LoginView> {
             ),
           ],
         ),
-        backgroundColor: const Color(0xFFC62828),
+        backgroundColor: AppColors.error,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.smAll),
+        margin: const EdgeInsets.all(AppSpacing.base),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
         duration: const Duration(seconds: 4),
       ),
     );
@@ -74,62 +80,39 @@ class _LoginViewState extends ConsumerState<LoginView> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF3E0),
+                color: AppColors.warning.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFE65100).withValues(alpha: 0.3), width: 2),
+                border: Border.all(color: AppColors.warning.withValues(alpha: 0.3), width: 2),
               ),
-              child: Icon(icon, size: 36, color: const Color(0xFFE65100)),
+              child: Icon(icon, size: 36, color: AppColors.warning),
             ),
-            const SizedBox(height: 20),
-            Text(
-              titulo,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1A1A1A),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              descricao,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14,
-                color: Color(0xFF5F6368),
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.lg),
+            Text(titulo, textAlign: TextAlign.center, style: AppTextStyles.headlineMedium),
+            const SizedBox(height: AppSpacing.sm),
+            Text(descricao, textAlign: TextAlign.center, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary, height: 1.5)),
+            const SizedBox(height: AppSpacing.lg),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
-                color: const Color(0xFFF7FAFD),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.grey.shade200),
+                color: AppColors.background,
+                borderRadius: AppRadius.smAll,
+                border: Border.all(color: AppColors.border),
               ),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.info, size: 16, color: Color(0xFF1565C0)),
-                  const SizedBox(width: 8),
+                  const Icon(LucideIcons.info, size: 16, color: AppColors.info),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
                       'Use a aba "$abaCorreta" para acessar.',
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF1565C0),
-                      ),
+                      style: AppTextStyles.labelLarge.copyWith(color: AppColors.info),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
         actions: [
@@ -139,29 +122,28 @@ class _LoginViewState extends ConsumerState<LoginView> {
                 child: OutlinedButton(
                   onPressed: () => Navigator.pop(ctx),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.grey),
+                    side: const BorderSide(color: AppColors.border),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
-                  child: const Text('Fechar', style: TextStyle(fontFamily: 'Inter', color: Colors.black54)),
+                  child: Text('Fechar', style: AppTextStyles.bodySmall.copyWith(color: Colors.black54)),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: ElevatedButton(
                   onPressed: () {
                     Navigator.pop(ctx);
-                    // Muda automaticamente para a aba correta
                     setState(() => _isAdminLogin = deveIrParaAdmin);
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1A1A1A),
+                    backgroundColor: AppColors.black,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                   child: Text(
                     'Ir para "$abaCorreta"',
-                    style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, color: Colors.white, fontSize: 12),
+                    style: AppTextStyles.labelLarge.copyWith(color: Colors.white),
                   ),
                 ),
               ),
@@ -253,277 +235,188 @@ class _LoginViewState extends ConsumerState<LoginView> {
     final authState = ref.watch(authControllerProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7FAFD),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
+            constraints: const BoxConstraints(maxWidth: 480),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.xl),
               child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const SizedBox(height: 20),
-              const Text(
-                'WILLIAM MODAS',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 2.0,
-                  color: Color(0xFF1A1A1A),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade200,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => setState(() => _isAdminLogin = false),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          decoration: BoxDecoration(
-                            color: !_isAdminLogin ? const Color(0xFF1A1A1A) : Colors.transparent,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            'Sou Cliente',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontWeight: FontWeight.w600,
-                              color: !_isAdminLogin ? Colors.white : const Color(0xFF5F6368),
-                            ),
-                          ),
-                        ),
-                      ),
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const SizedBox(height: AppSpacing.lg),
+                  Text('WILLIAM MODAS', style: AppTextStyles.caption),
+                  const SizedBox(height: AppSpacing.xl),
+
+                  // Role switcher
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: AppRadius.smAll,
                     ),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => setState(() => _isAdminLogin = true),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          decoration: BoxDecoration(
-                            color: _isAdminLogin ? const Color(0xFF1A1A1A) : Colors.transparent,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            'Administração',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontWeight: FontWeight.w600,
-                              color: _isAdminLogin ? Colors.white : const Color(0xFF5F6368),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 32),
-              Container(
-                padding: const EdgeInsets.all(32),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade300),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.02),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      _isAdminLogin ? 'Acesso Restrito' : 'Bem-vindo de volta',
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1A1A1A),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      _isAdminLogin 
-                        ? 'Insira suas credenciais para gerenciar o catálogo'
-                        : 'Acesse sua conta para conferir as novidades',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 14,
-                        color: Color(0xFF5F6368),
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    TextField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(LucideIcons.mail, color: Color(0xFF1A1A1A)),
-                        labelText: 'E-mail',
-                        labelStyle: const TextStyle(fontFamily: 'Inter', color: Color(0xFF5F6368)),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Colors.grey),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFF1A1A1A), width: 2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _passwordController,
-                      obscureText: true,
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(LucideIcons.lock, color: Color(0xFF1A1A1A)),
-                        labelText: 'Senha',
-                        labelStyle: const TextStyle(fontFamily: 'Inter', color: Color(0xFF5F6368)),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Colors.grey),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFF1A1A1A), width: 2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Row(
                       children: [
-                        Row(
-                          children: [
-                            SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: Checkbox(
-                                value: _rememberMe,
-                                onChanged: (val) => setState(() => _rememberMe = val!),
-                                activeColor: const Color(0xFF1A1A1A),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'Lembrar acesso',
-                              style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF5F6368)),
-                            ),
-                          ],
-                        ),
-                        const Text(
-                          'Esqueceu a senha?',
-                          style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF5F6368)),
+                        _RoleTab(label: 'Sou Cliente', selected: !_isAdminLogin, onTap: () => setState(() => _isAdminLogin = false)),
+                        _RoleTab(label: 'Administração', selected: _isAdminLogin, onTap: () => setState(() => _isAdminLogin = true)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xxl),
+
+                  // Login card
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.xxl),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: AppRadius.mdAll,
+                      border: Border.all(color: AppColors.border),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.03),
+                          blurRadius: 20,
+                          offset: const Offset(0, 8),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 32),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: ElevatedButton(
-                        onPressed: authState.isLoading ? null : _login,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF1A1A1A),
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
+                    child: Column(
+                      children: [
+                        Text(
+                          _isAdminLogin ? 'Acesso Restrito' : 'Bem-vindo de volta',
+                          style: AppTextStyles.displayMedium,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          _isAdminLogin
+                              ? 'Insira suas credenciais para gerenciar o catálogo'
+                              : 'Acesse sua conta para conferir as novidades',
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
+                        ),
+                        const SizedBox(height: AppSpacing.xxl),
+                        TextField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: appInputDecoration('E-mail', icon: LucideIcons.mail),
+                        ),
+                        const SizedBox(height: AppSpacing.base),
+                        TextField(
+                          controller: _passwordController,
+                          obscureText: true,
+                          decoration: appInputDecoration('Senha', icon: LucideIcons.lock),
+                        ),
+                        const SizedBox(height: AppSpacing.base),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: Checkbox(
+                                    value: _rememberMe,
+                                    onChanged: (val) => setState(() => _rememberMe = val!),
+                                    activeColor: AppColors.black,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Text('Lembrar acesso', style: AppTextStyles.bodySmall),
+                              ],
+                            ),
+                            Text('Esqueceu a senha?', style: AppTextStyles.bodySmall),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xxl),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: FilledButton.icon(
+                            onPressed: authState.isLoading ? null : _login,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.black,
+                              shape: RoundedRectangleBorder(borderRadius: AppRadius.smAll),
+                            ),
+                            icon: authState.isLoading
+                                ? const SizedBox(
+                                    width: 18, height: 18,
+                                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                  )
+                                : const Icon(LucideIcons.arrowRight, size: 18, color: Colors.white),
+                            label: Text(
+                              authState.isLoading ? 'Entrando...' : 'Entrar',
+                              style: AppTextStyles.titleMedium.copyWith(color: Colors.white),
+                            ),
                           ),
                         ),
-                        child: authState.isLoading
-                            ? const SizedBox(
-                                width: 24, height: 24,
-                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                              )
-                            : const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'Entrar',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  SizedBox(width: 8),
-                                  Icon(LucideIcons.arrowRight, size: 18),
-                                ],
-                              ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+
+                  // Register link
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('Ainda não tem conta?', style: AppTextStyles.bodySmall),
+                      TextButton(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const RegisterView()),
+                        ),
+                        child: Text(
+                          'Cadastre-se',
+                          style: AppTextStyles.labelLarge.copyWith(color: AppColors.black),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text(
-                    'Ainda não tem conta?',
-                    style: TextStyle(fontFamily: 'Inter', color: Color(0xFF5F6368)),
+                    ],
                   ),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const RegisterView()),
-                      );
-                    },
-                    child: const Text(
-                      'Cadastre-se',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1A1A1A),
-                      ),
-                    ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(LucideIcons.shieldCheck, size: 14, color: AppColors.textSecondary),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text('Conexão criptografada e segura', style: AppTextStyles.labelSmall),
+                    ],
                   ),
+                  const SizedBox(height: AppSpacing.base),
                 ],
               ),
-              const SizedBox(height: 16),
-              const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(LucideIcons.shieldCheck, size: 16, color: Color(0xFF5F6368)),
-                  SizedBox(width: 8),
-                  Text(
-                    'Conexão criptografada e segura',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 14,
-                      color: Color(0xFF5F6368),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text('POLÍTICA DE PRIVACIDADE', style: TextStyle(fontFamily: 'Inter', fontSize: 10, color: Color(0xFF5F6368))),
-                  SizedBox(width: 16),
-                  Text('SUPORTE TÉCNICO', style: TextStyle(fontFamily: 'Inter', fontSize: 10, color: Color(0xFF5F6368))),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),
-      ),
+    );
+  }
+}
+
+class _RoleTab extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _RoleTab({required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.black : Colors.transparent,
+            borderRadius: AppRadius.smAll,
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: AppTextStyles.labelLarge.copyWith(
+              color: selected ? Colors.white : AppColors.textSecondary,
+            ),
+          ),
+        ),
       ),
     );
   }

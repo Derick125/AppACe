@@ -151,11 +151,9 @@ class FirebaseRepository {
   // ==========================================
 
   /// Cria um pedido no Firestore e desconta o estoque de cada item atomicamente.
+  /// Valida a disponibilidade de estoque antes de criar o pedido.
   Future<String> criarPedido(Pedido pedido) async {
-    // 1. Adiciona o pedido e obtém o ID gerado
-    final docRef = await _firestore.collection('pedidos').add(pedido.toMap());
-
-    // 2. Desconta o estoque de cada item via transação atômica
+    // 1. Valida e desconta estoque atomicamente (antes de criar o pedido)
     await _firestore.runTransaction((transaction) async {
       for (final item in pedido.itens) {
         final produtoRef = _firestore.collection('produtos').doc(item.produtoId);
@@ -166,12 +164,21 @@ class FirebaseRepository {
           (snap.data()?['estoqueTamanhos'] as Map<String, dynamic>?) ?? {},
         );
         final estoqueAtual = (estoqueRaw[item.tamanho] as num?)?.toInt() ?? 0;
-        final novoEstoque = (estoqueAtual - item.quantidade).clamp(0, 99999);
-        estoqueRaw[item.tamanho] = novoEstoque;
+
+        if (estoqueAtual < item.quantidade) {
+          throw Exception(
+            'Estoque insuficiente para "${item.produtoNome}" (${item.tamanho}). '
+            'Disponível: $estoqueAtual, solicitado: ${item.quantidade}.',
+          );
+        }
+
+        estoqueRaw[item.tamanho] = estoqueAtual - item.quantidade;
         transaction.update(produtoRef, {'estoqueTamanhos': estoqueRaw});
       }
     });
 
+    // 2. Cria o pedido somente após confirmar que o estoque foi descontado
+    final docRef = await _firestore.collection('pedidos').add(pedido.toMap());
     return docRef.id;
   }
 

@@ -6,7 +6,8 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/order_controller.dart';
 import '../../models/pedido.dart';
-
+import '../../utils/app_theme.dart';
+import '../widgets/status_badge.dart';
 import 'order_details_view.dart';
 
 class OrdersView extends ConsumerWidget {
@@ -15,45 +16,64 @@ class OrdersView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final userAsync = ref.watch(currentUserProvider);
-    final isAdmin = userAsync.value?.isAdmin ?? false;
-    
+    final isAdmin   = userAsync.value?.isAdmin ?? false;
     final pedidosAsync = ref.watch(isAdmin ? todosPedidosProvider : userPedidosProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7FAFD),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          icon: const Icon(Icons.arrow_back, color: AppColors.black),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           isAdmin ? 'Gestão de Pedidos' : 'Meus Pedidos',
-          style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 20, color: Colors.black),
+          style: AppTextStyles.headlineLarge,
         ),
       ),
       body: pedidosAsync.when(
         data: (pedidos) {
           if (pedidos.isEmpty) return _buildEmpty(context, isAdmin);
-          
-          // Ordena por data (mais recente primeiro)
-          final sortedPedidos = [...pedidos]..sort((a, b) => b.dataCriacao.compareTo(a.dataCriacao));
-          
+
+          final sorted = [...pedidos]..sort((a, b) => b.dataCriacao.compareTo(a.dataCriacao));
+
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 800),
               child: ListView.builder(
-                padding: const EdgeInsets.all(24),
-                itemCount: sortedPedidos.length,
-                itemBuilder: (_, i) => _PedidoCard(pedido: sortedPedidos[i], isAdmin: isAdmin),
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                itemCount: sorted.length,
+                itemBuilder: (_, i) => _PedidoCard(pedido: sorted[i], isAdmin: isAdmin),
               ),
             ),
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator(color: Colors.black)),
-        error: (e, _) => Center(child: Text('Erro ao carregar pedidos: $e')),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.black)),
+        error: (err, st) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xxl),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(LucideIcons.wifiOff, size: 48, color: Colors.grey),
+                const SizedBox(height: AppSpacing.base),
+                Text(
+                  'Não foi possível carregar os pedidos.',
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.titleMedium,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Verifique sua conexão e tente novamente.',
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -61,41 +81,53 @@ class OrdersView extends ConsumerWidget {
   Widget _buildEmpty(BuildContext context, bool isAdmin) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
               width: 100, height: 100,
-              decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: Colors.grey.shade200, width: 2)),
-              child: Icon(isAdmin ? LucideIcons.clipboardList : LucideIcons.packageOpen, size: 48, color: Colors.grey),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.border, width: 2),
+              ),
+              child: Icon(
+                isAdmin ? LucideIcons.clipboardList : LucideIcons.packageOpen,
+                size: 48,
+                color: Colors.grey,
+              ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
             Text(
-              isAdmin ? 'Nenhum pedido recebido' : 'Nenhum pedido ainda', 
-              style: const TextStyle(fontFamily: 'Inter', fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A))
+              isAdmin ? 'Nenhum pedido recebido' : 'Nenhum pedido ainda',
+              style: AppTextStyles.headlineLarge,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
-              isAdmin 
-                ? 'Os pedidos realizados pelos clientes aparecerão aqui assim que houver vendas.'
-                : 'Você ainda não fez nenhuma compra. Explore o catálogo para ver as novidades.', 
-              textAlign: TextAlign.center, 
-              style: const TextStyle(fontFamily: 'Inter', fontSize: 15, color: Color(0xFF5F6368), height: 1.5)
+              isAdmin
+                  ? 'Os pedidos realizados pelos clientes aparecerão aqui assim que houver vendas.'
+                  : 'Você ainda não fez nenhuma compra. Explore o catálogo para ver as novidades.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary, height: 1.5),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: AppSpacing.xxl),
             if (!isAdmin)
               OutlinedButton(
                 onPressed: () => Navigator.pop(context),
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.black, side: const BorderSide(color: Colors.black), padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                child: const Text('Ir ao Catálogo', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.black,
+                  side: const BorderSide(color: AppColors.black),
+                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
+                ),
+                child: Text('Ir ao Catálogo', style: AppTextStyles.labelLarge),
               ),
           ],
         ),
       ),
     );
   }
-
 }
 
 class _PedidoCard extends StatelessWidget {
@@ -103,84 +135,66 @@ class _PedidoCard extends StatelessWidget {
   final bool isAdmin;
   const _PedidoCard({required this.pedido, required this.isAdmin});
 
-  Color get _statusColor {
-    switch (pedido.status) {
-      case 'confirmado': return const Color(0xFF1565C0);
-      case 'em_preparo': return const Color(0xFFE65100);
-      case 'enviado': return const Color(0xFF4527A0);
-      case 'entregue': return const Color(0xFF2E7D32);
-      case 'cancelado': return const Color(0xFFC62828);
-      default: return const Color(0xFF5F6368);
-    }
-  }
-
-  IconData get _statusIcon {
-    switch (pedido.status) {
-      case 'confirmado': return LucideIcons.checkCircle;
-      case 'em_preparo': return LucideIcons.scissors;
-      case 'enviado': return LucideIcons.truck;
-      case 'entregue': return LucideIcons.packageCheck;
-      case 'cancelado': return LucideIcons.xCircle;
-      default: return LucideIcons.clock;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final dataFormatada = DateFormat('dd/MM/yyyy · HH:mm').format(pedido.dataCriacao);
+    final color = StatusInfo.colorOf(pedido.status);
+    final icon  = StatusInfo.iconOf(pedido.status);
 
     return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => OrderDetailsView(pedido: pedido)),
-        );
-      },
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => OrderDetailsView(pedido: pedido)),
+      ),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 20),
+        margin: const EdgeInsets.only(bottom: AppSpacing.lg),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade200),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10, offset: const Offset(0, 4))],
+          color: AppColors.surface,
+          borderRadius: AppRadius.lgAll,
+          border: Border.all(color: AppColors.border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header: Status + Data
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 14),
               decoration: BoxDecoration(
-                color: _statusColor.withValues(alpha: 0.06),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                color: color.withValues(alpha: 0.06),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
                     children: [
-                      Icon(_statusIcon, size: 18, color: _statusColor),
-                      const SizedBox(width: 8),
-                      Text(pedido.statusLabel, style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, color: _statusColor, fontSize: 13)),
+                      Icon(icon, size: 18, color: color),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(pedido.statusLabel, style: AppTextStyles.labelLarge.copyWith(color: color)),
                     ],
                   ),
-                  Text(dataFormatada, style: const TextStyle(fontFamily: 'Inter', fontSize: 11, color: Color(0xFF5F6368))),
+                  Text(dataFormatada, style: AppTextStyles.labelSmall),
                 ],
               ),
             ),
-            
-            // Informação do Cliente (Somente Admin)
+
             if (isAdmin)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
                 child: Row(
                   children: [
-                    const Icon(LucideIcons.user, size: 14, color: Color(0xFF5F6368)),
-                    const SizedBox(width: 8),
+                    const Icon(LucideIcons.user, size: 14, color: AppColors.textSecondary),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
                         'Cliente: ${pedido.userNome.isNotEmpty ? pedido.userNome : 'Desconhecido'}',
-                        style: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A)),
+                        style: AppTextStyles.labelLarge,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -188,32 +202,42 @@ class _PedidoCard extends StatelessWidget {
                 ),
               ),
 
-            // Itens resumidos
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ...pedido.itens.take(2).map((item) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
                     child: Row(
                       children: [
                         Container(
                           width: 48, height: 60,
                           clipBehavior: Clip.antiAlias,
-                          decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(8)),
+                          decoration: BoxDecoration(
+                            color: AppColors.border,
+                            borderRadius: AppRadius.smAll,
+                          ),
                           child: item.imagemUrl.isNotEmpty
                               ? CachedNetworkImage(imageUrl: item.imagemUrl, fit: BoxFit.cover)
                               : const Icon(LucideIcons.image, color: Colors.grey, size: 18),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.md),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(item.produtoNome, style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(
+                                item.produtoNome,
+                                style: AppTextStyles.labelLarge,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                               const SizedBox(height: 2),
-                              Text('Tam: ${item.tamanho}  ·  Qtd: ${item.quantidade}', style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xFF5F6368))),
+                              Text(
+                                'Tam: ${item.tamanho}  ·  Qtd: ${item.quantidade}',
+                                style: AppTextStyles.labelSmall,
+                              ),
                             ],
                           ),
                         ),
@@ -222,19 +246,22 @@ class _PedidoCard extends StatelessWidget {
                   )),
                   if (pedido.itens.length > 2)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
                       child: Text(
                         '+ ${pedido.itens.length - 2} ${pedido.itens.length - 2 == 1 ? 'outro item' : 'outros itens'}',
-                        style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xFF5F6368), fontStyle: FontStyle.italic),
+                        style: AppTextStyles.bodySmall.copyWith(fontStyle: FontStyle.italic),
                       ),
                     ),
                   const Divider(height: 1),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Total do Pedido', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 14)),
-                      Text('R\$ ${pedido.total.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1A1A1A))),
+                      Text('Total do Pedido', style: AppTextStyles.titleMedium),
+                      Text(
+                        formatPrice(pedido.total),
+                        style: AppTextStyles.titleLarge,
+                      ),
                     ],
                   ),
                 ],
@@ -246,4 +273,3 @@ class _PedidoCard extends StatelessWidget {
     );
   }
 }
-

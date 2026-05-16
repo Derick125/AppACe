@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:async';
 import '../controllers/auth_controller.dart';
+import '../utils/app_theme.dart';
 import 'main_layout.dart';
 import 'login_view.dart';
 
@@ -61,20 +62,34 @@ class _SplashViewState extends ConsumerState<SplashView> {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      backgroundColor: Color(0xFFF7FAFD),
       body: SafeArea(
         child: Stack(
           children: [
             Center(
-              child: Text(
-                'WILLIAM MODAS',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 4.0,
-                  color: Color(0xFF1A1A1A),
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'WILLIAM',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 32,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 6.0,
+                      color: AppColors.black,
+                    ),
+                  ),
+                  Text(
+                    'MODAS',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 32,
+                      fontWeight: FontWeight.w300,
+                      letterSpacing: 10.0,
+                      color: AppColors.black,
+                    ),
+                  ),
+                ],
               ),
             ),
             Positioned(
@@ -83,11 +98,11 @@ class _SplashViewState extends ConsumerState<SplashView> {
               right: 0,
               child: Center(
                 child: SizedBox(
-                  width: 32,
-                  height: 32,
+                  width: 24,
+                  height: 24,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.black87),
+                    valueColor: AlwaysStoppedAnimation<Color>(AppColors.black),
                   ),
                 ),
               ),

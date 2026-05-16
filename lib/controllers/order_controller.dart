@@ -3,7 +3,7 @@ import '../models/pedido.dart';
 import '../repositories/firebase_repository.dart';
 import 'auth_controller.dart';
 
-/// Provider de pedidos do usuário logado (cliente)
+/// Stream de pedidos do usuário cliente logado, atualizado em tempo real via Firestore.
 final userPedidosProvider = StreamProvider.autoDispose<List<Pedido>>((ref) {
   final repo = ref.watch(firebaseRepositoryProvider);
   final userAsync = ref.watch(currentUserProvider);
@@ -14,7 +14,7 @@ final userPedidosProvider = StreamProvider.autoDispose<List<Pedido>>((ref) {
   return repo.getUserPedidos(user.id);
 });
 
-/// Provider de TODOS os pedidos (admin)
+/// Stream de todos os pedidos da loja — exclusivo para o administrador.
 final todosPedidosProvider = StreamProvider.autoDispose<List<Pedido>>((ref) {
   final repo = ref.watch(firebaseRepositoryProvider);
   return repo.getTodosPedidos();

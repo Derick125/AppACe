@@ -6,47 +6,28 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../controllers/auth_controller.dart';
 import '../../models/pedido.dart';
 import '../../repositories/firebase_repository.dart';
+import '../../utils/app_alerts.dart';
+import '../../utils/app_theme.dart';
+import '../widgets/status_badge.dart';
 
 class OrderDetailsView extends ConsumerWidget {
   final Pedido pedido;
   const OrderDetailsView({super.key, required this.pedido});
 
-  Color _getStatusColor(String status) {
-    switch (status) {
-      case 'confirmado': return const Color(0xFF1565C0);
-      case 'em_preparo': return const Color(0xFFE65100);
-      case 'enviado': return const Color(0xFF4527A0);
-      case 'entregue': return const Color(0xFF2E7D32);
-      case 'cancelado': return const Color(0xFFC62828);
-      default: return const Color(0xFF5F6368);
-    }
-  }
-
-  IconData _getStatusIcon(String status) {
-    switch (status) {
-      case 'confirmado': return LucideIcons.checkCircle;
-      case 'em_preparo': return LucideIcons.scissors;
-      case 'enviado': return LucideIcons.truck;
-      case 'entregue': return LucideIcons.packageCheck;
-      case 'cancelado': return LucideIcons.xCircle;
-      default: return LucideIcons.clock;
-    }
-  }
-
   void _mostrarSeletorDeStatus(BuildContext context, WidgetRef ref, Pedido p) {
     final statuses = [
-      ('pendente', 'Aguardando', LucideIcons.clock, const Color(0xFF5F6368)),
-      ('confirmado', 'Confirmado', LucideIcons.checkCircle, const Color(0xFF1565C0)),
-      ('em_preparo', 'Em Preparo', LucideIcons.scissors, const Color(0xFFE65100)),
-      ('enviado', 'Enviado', LucideIcons.truck, const Color(0xFF4527A0)),
-      ('entregue', 'Entregue', LucideIcons.packageCheck, const Color(0xFF2E7D32)),
-      ('cancelado', 'Cancelado', LucideIcons.xCircle, const Color(0xFFC62828)),
+      ('pendente',   'Aguardando'),
+      ('confirmado', 'Confirmado'),
+      ('em_preparo', 'Em Preparo'),
+      ('enviado',    'Enviado'),
+      ('entregue',   'Entregue'),
+      ('cancelado',  'Cancelado'),
     ];
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -58,94 +39,81 @@ class OrderDetailsView extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Center(
-              child: Container(
-                width: 40, height: 4,
-                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+                child: Container(
+                  width: 40, height: 4,
+                  decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+                ),
               ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Alterar Status do Pedido',
-              style: TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Pedido #${p.id.substring(0, 5).toUpperCase()}',
-              style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xFF5F6368)),
-            ),
-            const SizedBox(height: 16),
-            ...statuses.map((s) {
-              final (value, label, icon, color) = s;
-              final isSelected = p.status == value;
-              return ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 2),
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
+              const SizedBox(height: AppSpacing.lg),
+              Text('Alterar Status do Pedido', style: AppTextStyles.titleLarge),
+              const SizedBox(height: 4),
+              Text('Pedido #${p.id.substring(0, 5).toUpperCase()}', style: AppTextStyles.bodySmall),
+              const SizedBox(height: AppSpacing.base),
+              ...statuses.map((s) {
+                final (value, label) = s;
+                final color = StatusInfo.colorOf(value);
+                final icon  = StatusInfo.iconOf(value);
+                final isSelected = p.status == value;
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 2),
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, color: color, size: 18),
                   ),
-                  child: Icon(icon, color: color, size: 18),
-                ),
-                title: Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected ? color : const Color(0xFF1A1A1A),
-                    fontSize: 14,
+                  title: Text(
+                    label,
+                    style: AppTextStyles.titleMedium.copyWith(
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      color: isSelected ? color : AppColors.textPrimary,
+                    ),
                   ),
-                ),
-                trailing: isSelected
-                    ? Icon(LucideIcons.check, color: color, size: 18)
-                    : null,
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await ref.read(firebaseRepositoryProvider).atualizarStatusPedido(p.id, value);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Status atualizado para: $label'),
-                        behavior: SnackBarBehavior.floating,
-                        backgroundColor: color,
-                      ),
-                    );
-                  }
-                },
-              );
-            }),
-          ],
+                  trailing: isSelected
+                      ? Icon(LucideIcons.check, color: color, size: 18)
+                      : null,
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await ref.read(firebaseRepositoryProvider).atualizarStatusPedido(p.id, value);
+                    if (context.mounted) {
+                      AppAlerts.showStatusUpdate(context, label, color, icon);
+                    }
+                  },
+                );
+              }),
+            ],
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isAdmin = ref.watch(currentUserProvider).value?.isAdmin ?? false;
-    final statusColor = _getStatusColor(pedido.status);
-    final statusIcon = _getStatusIcon(pedido.status);
+    final isAdmin     = ref.watch(currentUserProvider).value?.isAdmin ?? false;
+    final statusColor = StatusInfo.colorOf(pedido.status);
+    final statusIcon  = StatusInfo.iconOf(pedido.status);
     final dataFormatada = DateFormat('dd/MM/yyyy · HH:mm').format(pedido.dataCriacao);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7FAFD),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          icon: const Icon(Icons.arrow_back, color: AppColors.black),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Pedido #${pedido.id.substring(0, 5).toUpperCase()}',
-          style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 18, color: Colors.black),
+          style: AppTextStyles.headlineMedium,
         ),
         actions: [
           if (isAdmin)
             IconButton(
-              icon: const Icon(LucideIcons.refreshCw, color: Colors.black),
+              icon: const Icon(LucideIcons.refreshCw, color: AppColors.black),
               tooltip: 'Alterar Status',
               onPressed: () => _mostrarSeletorDeStatus(context, ref, pedido),
             ),
@@ -155,18 +123,18 @@ class OrderDetailsView extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 800),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(AppSpacing.xl),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Card de Status
+                // Status card
                 GestureDetector(
                   onTap: isAdmin ? () => _mostrarSeletorDeStatus(context, ref, pedido) : null,
                   child: Container(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     decoration: BoxDecoration(
                       color: statusColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: AppRadius.lgAll,
                       border: Border.all(color: statusColor.withValues(alpha: 0.2)),
                     ),
                     child: Row(
@@ -176,19 +144,19 @@ class OrderDetailsView extends ConsumerWidget {
                           decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
                           child: Icon(statusIcon, color: Colors.white, size: 24),
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: AppSpacing.base),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 pedido.statusLabel,
-                                style: TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.bold, color: statusColor),
+                                style: AppTextStyles.headlineMedium.copyWith(color: statusColor),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 'Criado em $dataFormatada',
-                                style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: statusColor.withValues(alpha: 0.8)),
+                                style: AppTextStyles.bodySmall.copyWith(color: statusColor.withValues(alpha: 0.8)),
                               ),
                             ],
                           ),
@@ -200,109 +168,79 @@ class OrderDetailsView extends ConsumerWidget {
                   ),
                 ),
 
-                // Informação do Cliente (apenas admin)
                 if (isAdmin) ...[
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey.shade200),
-                    ),
-                    child: Row(
+                  const SizedBox(height: AppSpacing.base),
+                  _InfoCard(
+                    icon: LucideIcons.user,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade100,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(LucideIcons.user, size: 18, color: Color(0xFF5F6368)),
+                        Text(
+                          pedido.userNome.isNotEmpty ? pedido.userNome : 'Cliente',
+                          style: AppTextStyles.titleMedium,
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                pedido.userNome.isNotEmpty ? pedido.userNome : 'Cliente',
-                                style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 14),
-                              ),
-                              Text(
-                                pedido.userEmail,
-                                style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xFF5F6368)),
-                              ),
-                            ],
-                          ),
-                        ),
+                        Text(pedido.userEmail, style: AppTextStyles.bodySmall),
                       ],
                     ),
                   ),
                 ],
 
-                const SizedBox(height: 32),
+                if (pedido.enderecoEntrega.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.base),
+                  _InfoCard(
+                    icon: LucideIcons.mapPin,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Endereço de Entrega', style: AppTextStyles.labelLarge),
+                        const SizedBox(height: 4),
+                        Text(pedido.enderecoEntrega, style: AppTextStyles.bodySmall),
+                      ],
+                    ),
+                  ),
+                ],
 
-                // Itens do Pedido
-                const Text(
-                  'ITENS DO PEDIDO',
-                  style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF5F6368), letterSpacing: 1.1),
-                ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.xxl),
+                Text('ITENS DO PEDIDO', style: AppTextStyles.caption),
+                const SizedBox(height: AppSpacing.base),
                 ...pedido.itens.map((item) => _buildItemTile(item)),
 
                 const Divider(height: 40),
-
-                // Resumo de Valores
-                const Text(
-                  'RESUMO',
-                  style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF5F6368), letterSpacing: 1.1),
-                ),
-                const SizedBox(height: 16),
-                _buildPriceRow('Subtotal', pedido.total),
-                _buildPriceRow('Entrega', 0.0, isFree: true),
-                const SizedBox(height: 12),
+                Text('RESUMO', style: AppTextStyles.caption),
+                const SizedBox(height: AppSpacing.base),
+                _buildPriceRow('Subtotal', pedido.total - pedido.valorFrete),
+                _buildPriceRow('Frete', pedido.valorFrete),
+                const SizedBox(height: AppSpacing.md),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Total', style: TextStyle(fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.bold)),
+                    Text('Total', style: AppTextStyles.headlineLarge),
                     Text(
-                      'R\$ ${pedido.total.toStringAsFixed(2).replaceAll('.', ',')}',
-                      style: const TextStyle(fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
+                      formatPrice(pedido.total),
+                      style: AppTextStyles.headlineLarge,
                     ),
                   ],
                 ),
 
                 if (pedido.observacoes.isNotEmpty) ...[
                   const Divider(height: 40),
-                  const Text(
-                    'OBSERVAÇÕES',
-                    style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF5F6368), letterSpacing: 1.1),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    pedido.observacoes,
-                    style: const TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF1A1A1A)),
-                  ),
+                  Text('OBSERVAÇÕES', style: AppTextStyles.caption),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(pedido.observacoes, style: AppTextStyles.bodyMedium),
                 ],
 
-                const SizedBox(height: 40),
+                const SizedBox(height: AppSpacing.xxxl),
               ],
             ),
           ),
         ),
       ),
-
-      // Botão flutuante de alterar status (admin)
       floatingActionButton: isAdmin
           ? FloatingActionButton.extended(
               onPressed: () => _mostrarSeletorDeStatus(context, ref, pedido),
-              backgroundColor: Colors.black,
+              backgroundColor: AppColors.black,
               icon: const Icon(LucideIcons.refreshCw, color: Colors.white, size: 18),
-              label: const Text(
-                'Alterar Status',
-                style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, color: Colors.white),
-              ),
+              label: Text('Alterar Status', style: AppTextStyles.labelLarge.copyWith(color: Colors.white)),
             )
           : null,
     );
@@ -310,12 +248,12 @@ class OrderDetailsView extends ConsumerWidget {
 
   Widget _buildItemTile(PedidoItem item) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.base),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        color: AppColors.surface,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
@@ -324,62 +262,76 @@ class OrderDetailsView extends ConsumerWidget {
             height: 80,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: Colors.grey.shade100,
-              borderRadius: BorderRadius.circular(8),
+              color: AppColors.border,
+              borderRadius: AppRadius.smAll,
             ),
             child: item.imagemUrl.isNotEmpty
                 ? CachedNetworkImage(imageUrl: item.imagemUrl, fit: BoxFit.cover)
                 : const Icon(LucideIcons.image, color: Colors.grey),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: AppSpacing.base),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  item.produtoNome,
-                  style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 14),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                Text(item.produtoNome, style: AppTextStyles.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 4),
-                Text(
-                  'Tamanho: ${item.tamanho}  ·  Qtd: ${item.quantidade}',
-                  style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xFF5F6368)),
-                ),
+                Text('Tamanho: ${item.tamanho}  ·  Qtd: ${item.quantidade}', style: AppTextStyles.bodySmall),
                 const SizedBox(height: 4),
-                Text(
-                  'R\$ ${item.precoUnitario.toStringAsFixed(2).replaceAll('.', ',')} cada',
-                  style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xFF5F6368)),
-                ),
+                Text('${formatPrice(item.precoUnitario)} cada', style: AppTextStyles.bodySmall),
               ],
             ),
           ),
           Text(
-            'R\$ ${item.subtotal.toStringAsFixed(2).replaceAll('.', ',')}',
-            style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 14),
+            formatPrice(item.subtotal),
+            style: AppTextStyles.titleMedium,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildPriceRow(String label, double value, {bool isFree = false}) {
+  Widget _buildPriceRow(String label, double value) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF5F6368))),
+          Text(label, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
           Text(
-            isFree ? 'Grátis' : 'R\$ ${value.toStringAsFixed(2).replaceAll('.', ',')}',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 14,
-              fontWeight: isFree ? FontWeight.bold : FontWeight.normal,
-              color: isFree ? const Color(0xFF2E7D32) : const Color(0xFF1A1A1A),
-            ),
+            formatPrice(value),
+            style: AppTextStyles.bodyMedium,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoCard extends StatelessWidget {
+  final IconData icon;
+  final Widget child;
+  const _InfoCard({required this.icon, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.base),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(color: AppColors.background, shape: BoxShape.circle),
+            child: Icon(icon, size: 18, color: AppColors.textSecondary),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(child: child),
         ],
       ),
     );

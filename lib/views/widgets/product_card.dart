@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/produto.dart';
 import '../../controllers/auth_controller.dart';
+import '../../utils/app_theme.dart';
 import 'package:williammodasshop/views/product_details_view.dart';
 
 class ProductCard extends ConsumerWidget {
@@ -14,18 +15,30 @@ class ProductCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isAdmin = ref.watch(currentUserProvider).value?.isAdmin ?? false;
+    final tamanhosDisponiveis = produto.estoqueTamanhos.entries
+        .where((e) => e.value > 0)
+        .map((e) => e.key)
+        .toList();
+    final esgotado = tamanhosDisponiveis.isEmpty;
 
     return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ProductDetailsView(produto: produto),
-          ),
-        );
-      },
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => ProductDetailsView(produto: produto)),
+      ),
       child: Container(
-        color: Colors.transparent, // para o detector funcionar em toda a área
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: AppRadius.lgAll,
+          border: Border.all(color: AppColors.border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -33,136 +46,135 @@ class ProductCard extends ConsumerWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Container(
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      color: Colors.grey.shade200,
-                    ),
+                  ClipRRect(
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
                     child: Hero(
-                      tag: isSearch ? 'search_product_image_${produto.id}' : 'product_image_${produto.id}',
+                      tag: isSearch
+                          ? 'search_product_image_${produto.id}'
+                          : 'product_image_${produto.id}',
                       child: produto.imagemUrl.isNotEmpty
                           ? CachedNetworkImage(
                               imageUrl: produto.imagemUrl,
                               fit: BoxFit.cover,
                               memCacheWidth: 400,
                               memCacheHeight: 400,
-                              placeholder: (context, url) => const Center(
-                                child: CircularProgressIndicator(color: Colors.black87),
+                              placeholder: (context, url) => Container(
+                                color: AppColors.border,
+                                child: const Center(
+                                  child: CircularProgressIndicator(
+                                    color: AppColors.black,
+                                    strokeWidth: 2,
+                                  ),
+                                ),
                               ),
-                              errorWidget: (context, url, error) =>
-                                  const Icon(Icons.image_not_supported, color: Colors.grey),
+                              errorWidget: (context, url, error) => Container(
+                                color: AppColors.border,
+                                child: const Icon(Icons.image_not_supported, color: Colors.grey),
+                              ),
                             )
-                          : const Icon(Icons.image, size: 50, color: Colors.grey),
+                          : Container(
+                              color: AppColors.border,
+                              child: const Icon(Icons.image, size: 40, color: Colors.grey),
+                            ),
                     ),
                   ),
-                  // Badge dinâmico: NOVO (7 dias) ou ATUALIZADO (2 dias)
                   Builder(builder: (ctx) {
                     final foiAtualizado = produto.dataAtualizacao != null &&
                         DateTime.now().difference(produto.dataAtualizacao!).inDays <= 2 &&
-                        !produto.isNovo; // Não mostrar os dois ao mesmo tempo
+                        !produto.isNovo;
 
                     if (!produto.isNovo && !foiAtualizado) return const SizedBox.shrink();
 
                     return Positioned(
-                      top: 12,
-                      left: 12,
+                      top: AppSpacing.sm,
+                      left: AppSpacing.sm,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 3),
                         decoration: BoxDecoration(
-                          color: foiAtualizado ? const Color(0xFF1565C0) : Colors.black,
+                          color: foiAtualizado ? AppColors.info : AppColors.black,
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           foiAtualizado ? 'ATUALIZADO' : 'NOVO',
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
+                          style: AppTextStyles.caption.copyWith(color: Colors.white),
                         ),
                       ),
                     );
                   }),
+                  if (esgotado)
+                    Positioned.fill(
+                      child: ClipRRect(
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+                        child: Container(
+                          color: Colors.black.withValues(alpha: 0.4),
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.9),
+                                borderRadius: BorderRadius.circular(AppRadius.sm),
+                              ),
+                              child: Text('Esgotado', style: AppTextStyles.labelLarge.copyWith(color: AppColors.error)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              produto.nome,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1A1A1A),
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Builder(builder: (context) {
-                    final tamanhosDisponiveis = produto.estoqueTamanhos.entries
-                        .where((e) => e.value > 0)
-                        .map((e) => e.key)
-                        .toList();
-                    final texto = tamanhosDisponiveis.isEmpty
-                        ? 'Esgotado'
-                        : 'Disponível: ${tamanhosDisponiveis.join(' · ')}';
-                    return Text(
-                      texto,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 11,
-                        color: tamanhosDisponiveis.isEmpty
-                            ? const Color(0xFFC62828)
-                            : const Color(0xFF5F6368),
-                      ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    produto.nome,
+                    style: AppTextStyles.titleMedium,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  if (!esgotado)
+                    Text(
+                      tamanhosDisponiveis.join(' · '),
+                      style: AppTextStyles.labelSmall,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                    );
-                  }),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'R\$ ${produto.preco.toStringAsFixed(2).replaceAll('.', ',')}',
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1A1A1A),
+                    ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    formatPrice(produto.preco),
+                    style: AppTextStyles.titleLarge.copyWith(fontSize: 15),
                   ),
-                ),
-              ],
-            ),
-            if (!isAdmin) ...[
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => ProductDetailsView(produto: produto),
+                  if (!isAdmin) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: esgotado ? null : () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => ProductDetailsView(produto: produto)),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.black,
+                          disabledBackgroundColor: AppColors.border,
+                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                          shape: RoundedRectangleBorder(borderRadius: AppRadius.smAll),
+                          textStyle: AppTextStyles.labelLarge,
+                        ),
+                        child: Text(
+                          esgotado ? 'Esgotado' : 'Adicionar',
+                          style: AppTextStyles.labelLarge.copyWith(
+                            color: esgotado ? AppColors.textSecondary : Colors.white,
+                          ),
+                        ),
                       ),
-                    );
-                  },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.black,
-                    side: const BorderSide(color: Colors.black, width: 1),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                  child: const Text('Adicionar ao carrinho'),
-                ),
+                    ),
+                  ],
+                ],
               ),
-            ],
+            ),
           ],
         ),
       ),

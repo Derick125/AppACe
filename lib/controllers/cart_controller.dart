@@ -6,7 +6,10 @@ import '../providers/shared_prefs_provider.dart';
 
 const _cartStorageKey = 'local_cart_data';
 
-/// Estado do carrinho de compras (agora persistido localmente)
+/// Gerencia o estado do carrinho de compras, persistido localmente via SharedPreferences.
+///
+/// O estado é um `Map<String, CartItem>` onde a chave é `"${produtoId}_${tamanho}"`,
+/// garantindo que o mesmo produto em tamanhos diferentes ocupe entradas separadas.
 class CartNotifier extends Notifier<Map<String, CartItem>> {
   @override
   Map<String, CartItem> build() {

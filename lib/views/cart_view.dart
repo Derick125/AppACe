@@ -10,6 +10,8 @@ import '../models/cart_item.dart';
 import '../models/pedido.dart';
 import '../models/endereco.dart';
 import '../repositories/firebase_repository.dart';
+import '../utils/app_alerts.dart';
+import '../utils/app_theme.dart';
 import '../utils/constants.dart';
 import '../utils/shipping_calculator.dart';
 import 'account_sections/addresses_view.dart';
@@ -19,7 +21,13 @@ class CartView extends ConsumerWidget {
   final VoidCallback? onBack;
   const CartView({super.key, this.onGoToCatalog, this.onBack});
 
-  Future<void> _finalizarPedido(BuildContext context, WidgetRef ref, Endereco endereco, double frete) async {
+  /// Sequência: monta pedido → salva no Firestore (debita estoque) → limpa carrinho → abre WhatsApp.
+  Future<void> _finalizarPedido(
+    BuildContext context,
+    WidgetRef ref,
+    Endereco endereco,
+    double frete,
+  ) async {
     final itens = ref.read(cartProvider).values.toList();
     if (itens.isEmpty) return;
 
@@ -28,7 +36,6 @@ class CartView extends ConsumerWidget {
 
     final total = ref.read(cartProvider.notifier).totalValor;
 
-    // 1. Monta os itens do pedido
     final pedidoItens = itens.map((item) => PedidoItem(
       produtoId: item.produto.id,
       produtoNome: item.produto.nome,
@@ -38,49 +45,69 @@ class CartView extends ConsumerWidget {
       precoUnitario: item.produto.preco,
     )).toList();
 
-    // 2. Cria o objeto Pedido
     final pedido = Pedido(
       id: '',
       userId: user.id,
       userNome: user.nome,
       userEmail: user.email,
       itens: pedidoItens,
-      total: total + frete, // Soma o frete ao total do pedido
+      total: total + frete,
       status: 'pendente',
       dataCriacao: DateTime.now(),
-      enderecoEntrega: '${endereco.logradouro}, ${endereco.numero} - ${endereco.bairro}, ${endereco.cidade}-${endereco.estado}',
+      enderecoEntrega:
+          '${endereco.logradouro}, ${endereco.numero} - ${endereco.bairro}, ${endereco.cidade}-${endereco.estado}',
       valorFrete: frete,
     );
 
-    // 3. Salva no Firestore e desconta estoque (com loading opcional)
     try {
-      // Mostra um pequeno overlay de carregamento
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (_) => const Center(child: CircularProgressIndicator(color: Colors.white)),
+        builder: (_) => Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xxl,
+              vertical: AppSpacing.xl,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: AppRadius.lgAll,
+              boxShadow: [
+                BoxShadow(color: AppColors.black.withValues(alpha: 0.1), blurRadius: 20),
+              ],
+            ),
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(color: AppColors.black, strokeWidth: 2),
+                SizedBox(height: AppSpacing.base),
+                Text('Registrando pedido...', style: AppTextStyles.bodyMedium),
+              ],
+            ),
+          ),
+        ),
       );
-      
+
       await ref.read(firebaseRepositoryProvider).criarPedido(pedido);
-      
-      if (context.mounted) Navigator.pop(context); // Remove o loading
+
+      if (context.mounted) Navigator.pop(context);
     } catch (e) {
       if (context.mounted) {
-        Navigator.pop(context); // Remove o loading
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao registrar pedido: $e'), backgroundColor: const Color(0xFFC62828)),
-        );
+        Navigator.pop(context);
+        final msg = e.toString().contains('Estoque insuficiente')
+            ? e.toString().replaceFirst('Exception: ', '')
+            : 'Não foi possível registrar o pedido. Tente novamente.';
+        AppAlerts.showError(context, msg);
       }
       return;
     }
 
-    // 4. Monta a mensagem para o WhatsApp
     final buffer = StringBuffer();
     buffer.writeln('Olá! Gostaria de finalizar o pedido registrado na loja:');
     buffer.writeln('');
     buffer.writeln('*RESUMO DO PEDIDO:*');
     for (final item in itens) {
-      buffer.writeln('• ${item.produto.nome} (${item.tamanho}) x${item.quantidade} (R\$ ${item.produto.preco.toStringAsFixed(2).replaceAll('.', ',')})');
+      buffer.writeln('• ${item.produto.nome} (${item.tamanho}) x${item.quantidade} (${formatPrice(item.produto.preco)})');
     }
     buffer.writeln('');
     buffer.writeln('*ENDEREÇO DE ENTREGA:*');
@@ -89,44 +116,41 @@ class CartView extends ConsumerWidget {
     buffer.writeln('CEP: ${endereco.cep}');
     buffer.writeln('');
     buffer.writeln('*VALORES:*');
-    buffer.writeln('Subtotal: R\$ ${total.toStringAsFixed(2).replaceAll('.', ',')}');
-    buffer.writeln('Frete: R\$ ${frete.toStringAsFixed(2).replaceAll('.', ',')}');
-    buffer.writeln('*Total a Pagar: R\$ ${(total + frete).toStringAsFixed(2).replaceAll('.', ',')}*');
+    buffer.writeln('Subtotal: ${formatPrice(total)}');
+    buffer.writeln('Frete: ${formatPrice(frete)}');
+    buffer.writeln('*Total a Pagar: ${formatPrice(total + frete)}*');
     buffer.writeln('');
     buffer.writeln('Aguardando confirmação e chave PIX para pagamento!');
 
-    final uri = Uri.parse('https://wa.me/${AppConstants.storeWhatsAppNumber}?text=${Uri.encodeComponent(buffer.toString())}');
-    
+    final uri = Uri.parse(
+      'https://wa.me/${AppConstants.storeWhatsAppNumber}?text=${Uri.encodeComponent(buffer.toString())}',
+    );
+
     if (context.mounted) {
-      // Limpa o carrinho ANTES de abrir o WhatsApp para quando o usuário voltar estar limpo
       ref.read(cartProvider.notifier).clearCart();
-      
-      // Mostra diálogo de sucesso antes de redirecionar
+
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.xlAll),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(height: 10),
-              const Icon(LucideIcons.checkCircle, color: Color(0xFF25D366), size: 64),
-              const SizedBox(height: 24),
-              const Text(
-                'Pedido Confirmado!',
-                style: TextStyle(fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              const Text(
+              const SizedBox(height: AppSpacing.sm),
+              const Icon(LucideIcons.checkCircle, color: AppColors.whatsapp, size: 64),
+              const SizedBox(height: AppSpacing.xl),
+              const Text('Pedido Confirmado!', style: AppTextStyles.headlineLarge),
+              const SizedBox(height: AppSpacing.md),
+              Text(
                 'Seu pedido foi registrado com sucesso. Agora vamos te levar ao WhatsApp para combinar a entrega e o pagamento.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF5F6368)),
+                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xl),
               SizedBox(
                 width: double.infinity,
                 height: 50,
-                child: ElevatedButton.icon(
+                child: FilledButton.icon(
                   onPressed: () async {
                     Navigator.pop(ctx);
                     if (await canLaunchUrl(uri)) {
@@ -136,24 +160,22 @@ class CartView extends ConsumerWidget {
                       onGoToCatalog!();
                     } else {
                       if (!context.mounted) return;
-                      if (Navigator.canPop(context)) {
-                        Navigator.pop(context);
-                      }
+                      if (Navigator.canPop(context)) Navigator.pop(context);
                     }
                   },
-                  icon: const Icon(LucideIcons.messageSquare, color: Colors.white, size: 18),
-                  label: const Text(
+                  icon: const Icon(LucideIcons.messageSquare, color: AppColors.surface, size: 18),
+                  label: Text(
                     'Avisar no WhatsApp',
-                    style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, color: Colors.white),
+                    style: AppTextStyles.titleMedium.copyWith(color: AppColors.surface),
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF25D366),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.whatsapp,
+                    shape: RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
                     elevation: 0,
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               SizedBox(
                 width: double.infinity,
                 height: 50,
@@ -167,12 +189,12 @@ class CartView extends ConsumerWidget {
                     }
                   },
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF1A1A1A)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    side: const BorderSide(color: AppColors.black),
+                    shape: RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Voltar ao Catálogo',
-                    style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
+                    style: AppTextStyles.titleMedium.copyWith(color: AppColors.black),
                   ),
                 ),
               ),
@@ -183,23 +205,21 @@ class CartView extends ConsumerWidget {
     }
   }
 
-
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cart = ref.watch(cartProvider);
-    final itens = cart.values.toList();
+    final cart      = ref.watch(cartProvider);
+    final itens     = cart.values.toList();
     final totalValor = ref.watch(cartTotalValueProvider);
     final totalItens = ref.watch(cartTotalItemsProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7FAFD),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(LucideIcons.chevronLeft, color: Colors.black),
+          icon: const Icon(LucideIcons.chevronLeft, color: AppColors.black),
           onPressed: () {
             if (onBack != null) {
               onBack!();
@@ -210,22 +230,13 @@ class CartView extends ConsumerWidget {
         ),
         title: Column(
           children: [
-            const Text(
-              'Meu Carrinho',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontWeight: FontWeight.bold,
-                fontSize: 20,
-                color: Colors.black,
-              ),
-            ),
+            const Text('Meu Carrinho', style: AppTextStyles.headlineLarge),
             if (totalItens > 0)
               Text(
                 '$totalItens ${totalItens == 1 ? 'item' : 'itens'}',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 12,
-                  color: Color(0xFF5F6368),
+                style: AppTextStyles.labelLarge.copyWith(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.normal,
                 ),
               ),
           ],
@@ -237,27 +248,33 @@ class CartView extends ConsumerWidget {
                 showDialog(
                   context: context,
                   builder: (ctx) => AlertDialog(
-                    title: const Text('Limpar Carrinho', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold)),
-                    content: const Text('Deseja remover todos os itens do carrinho?'),
+                    title: const Text('Limpar Carrinho', style: AppTextStyles.titleLarge),
+                    content: const Text(
+                      'Deseja remover todos os itens do carrinho?',
+                      style: AppTextStyles.bodyMedium,
+                    ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(ctx),
-                        child: const Text('Cancelar', style: TextStyle(color: Colors.black)),
+                        child: const Text('Cancelar'),
                       ),
                       TextButton(
                         onPressed: () {
                           ref.read(cartProvider.notifier).clearCart();
                           Navigator.pop(ctx);
                         },
-                        child: const Text('Limpar', style: TextStyle(color: Color(0xFFC62828))),
+                        child: Text(
+                          'Limpar',
+                          style: AppTextStyles.titleMedium.copyWith(color: AppColors.error),
+                        ),
                       ),
                     ],
                   ),
                 );
               },
-              child: const Text(
+              child: Text(
                 'Limpar',
-                style: TextStyle(fontFamily: 'Inter', color: Color(0xFFC62828), fontSize: 14),
+                style: AppTextStyles.titleMedium.copyWith(color: AppColors.error),
               ),
             ),
         ],
@@ -271,11 +288,9 @@ class CartView extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: ListView.builder(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(AppSpacing.xl),
                         itemCount: itens.length,
-                        itemBuilder: (context, index) {
-                          return _CartItemCard(item: itens[index]);
-                        },
+                        itemBuilder: (context, index) => _CartItemCard(item: itens[index]),
                       ),
                     ),
                     _buildOrderSummary(context, ref, totalValor),
@@ -295,42 +310,37 @@ class CartView extends ConsumerWidget {
             width: 120,
             height: 120,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.grey.shade200, width: 2),
+              border: Border.all(color: AppColors.border, width: 2),
             ),
-            child: const Icon(LucideIcons.shoppingCart, size: 56, color: Colors.grey),
+            child: const Icon(LucideIcons.shoppingCart, size: 56, color: AppColors.textDisabled),
           ),
-          const SizedBox(height: 24),
-          const Text(
-            'Seu carrinho está vazio',
-            style: TextStyle(fontFamily: 'Inter', fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
-          ),
-          const SizedBox(height: 8),
-          const Text(
+          const SizedBox(height: AppSpacing.xl),
+          const Text('Seu carrinho está vazio', style: AppTextStyles.displayMedium),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
             'Adicione peças do catálogo\npara continuar suas compras.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontFamily: 'Inter', fontSize: 15, color: Color(0xFF5F6368), height: 1.5),
+            style: AppTextStyles.bodyLarge.copyWith(color: AppColors.textSecondary, height: 1.5),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: AppSpacing.xxl),
           OutlinedButton.icon(
             onPressed: () {
               if (onGoToCatalog != null) {
                 onGoToCatalog!();
               } else {
                 ref.read(navigationProvider.notifier).state = 0;
-                if (Navigator.canPop(context)) {
-                  Navigator.pop(context);
-                }
+                if (Navigator.canPop(context)) Navigator.pop(context);
               }
             },
             icon: const Icon(LucideIcons.layoutGrid, size: 18),
-            label: const Text('Explorar Catálogo', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600)),
+            label: const Text('Explorar Catálogo', style: AppTextStyles.titleMedium),
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.black,
-              side: const BorderSide(color: Colors.black),
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              foregroundColor: AppColors.black,
+              side: const BorderSide(color: AppColors.black),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl, vertical: AppSpacing.base - 2),
+              shape: RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
             ),
           ),
         ],
@@ -340,13 +350,18 @@ class CartView extends ConsumerWidget {
 
   Widget _buildOrderSummary(BuildContext context, WidgetRef ref, double total) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        AppSpacing.lg,
+        AppSpacing.xl,
+        MediaQuery.of(context).padding.bottom > 0 ? 0 : AppSpacing.sm,
+      ),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        color: AppColors.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
+            color: AppColors.black.withValues(alpha: 0.06),
             blurRadius: 20,
             offset: const Offset(0, -8),
           ),
@@ -356,48 +371,39 @@ class CartView extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Resumo do Pedido',
-              style: TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
+            const Text('Resumo do Pedido', style: AppTextStyles.titleLarge),
+            const SizedBox(height: AppSpacing.base),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Subtotal', style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF5F6368))),
-                Text(
-                  'R\$ ${total.toStringAsFixed(2).replaceAll('.', ',')}',
-                  style: const TextStyle(fontFamily: 'Inter', fontSize: 14),
-                ),
+                Text('Subtotal', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
+                Text(formatPrice(total), style: AppTextStyles.bodyMedium),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Entrega', style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF5F6368))),
-                const Text('Calculado no checkout', style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF5F6368))),
+                Text('Entrega', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
+                Text('Calculado no checkout', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
               ],
             ),
             const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.base),
               child: Divider(height: 1),
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Total', style: TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.bold)),
-                Text(
-                  'R\$ ${total.toStringAsFixed(2).replaceAll('.', ',')}',
-                  style: const TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.bold),
-                ),
+                const Text('Total', style: AppTextStyles.headlineMedium),
+                Text(formatPrice(total), style: AppTextStyles.headlineMedium),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.lg),
             SizedBox(
               width: double.infinity,
               height: 54,
-              child: ElevatedButton.icon(
+              child: FilledButton.icon(
                 onPressed: () {
                   final user = ref.read(currentUserProvider).value;
                   if (user == null) return;
@@ -416,19 +422,19 @@ class CartView extends ConsumerWidget {
                     ),
                   );
                 },
-                icon: const Icon(LucideIcons.check, color: Colors.white, size: 20),
-                label: const Text(
+                icon: const Icon(LucideIcons.check, color: AppColors.surface, size: 20),
+                label: Text(
                   'Finalizar Pedido',
-                  style: TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+                  style: AppTextStyles.titleLarge.copyWith(color: AppColors.surface),
                 ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1A1A1A),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.black,
                   elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.base),
           ],
         ),
       ),
@@ -443,15 +449,15 @@ class _CartItemCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: AppSpacing.base),
+      padding: const EdgeInsets.all(AppSpacing.base),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        color: AppColors.surface,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: AppColors.black.withValues(alpha: 0.02),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -460,21 +466,19 @@ class _CartItemCard extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Imagem do produto
           Container(
             width: 90,
             height: 110,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: Colors.grey.shade100,
-              borderRadius: BorderRadius.circular(12),
+              color: AppColors.background,
+              borderRadius: AppRadius.mdAll,
             ),
             child: item.produto.imagemUrl.isNotEmpty
                 ? CachedNetworkImage(imageUrl: item.produto.imagemUrl, fit: BoxFit.cover)
-                : const Icon(LucideIcons.image, color: Colors.grey),
+                : const Icon(LucideIcons.image, color: AppColors.textDisabled),
           ),
-          const SizedBox(width: 16),
-          // Detalhes
+          const SizedBox(width: AppSpacing.base),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,43 +489,42 @@ class _CartItemCard extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         item.produto.nome,
-                        style: const TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
+                        style: AppTextStyles.titleMedium,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     GestureDetector(
                       onTap: () => ref.read(cartProvider.notifier).removeItem(item.chave),
-                      child: const Icon(LucideIcons.x, size: 18, color: Color(0xFF5F6368)),
+                      child: const Icon(LucideIcons.x, size: 18, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xs + 2),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md - 2,
+                    vertical: AppSpacing.xs,
+                  ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF0F0F0),
-                    borderRadius: BorderRadius.circular(6),
+                    color: AppColors.border,
+                    borderRadius: AppRadius.smAll,
                   ),
                   child: Text(
                     'Tamanho: ${item.tamanho}',
-                    style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xFF5F6368), fontWeight: FontWeight.w600),
+                    style: AppTextStyles.labelLarge.copyWith(color: AppColors.textSecondary),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'R\$ ${item.subtotal.toStringAsFixed(2).replaceAll('.', ',')}',
-                      style: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
-                    ),
-                    // Controle de quantidade
+                    Text(formatPrice(item.subtotal), style: AppTextStyles.bodyLarge.copyWith(fontWeight: FontWeight.bold)),
                     Container(
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF7FAFD),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.grey.shade200),
+                        color: AppColors.background,
+                        borderRadius: AppRadius.smAll,
+                        border: Border.all(color: AppColors.border),
                       ),
                       child: Row(
                         children: [
@@ -530,11 +533,8 @@ class _CartItemCard extends ConsumerWidget {
                             onTap: () => ref.read(cartProvider.notifier).decrementQuantity(item.chave),
                           ),
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(
-                              '${item.quantidade}',
-                              style: const TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.bold),
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                            child: Text('${item.quantidade}', style: AppTextStyles.titleMedium),
                           ),
                           _QtyButton(
                             icon: LucideIcons.plus,
@@ -587,164 +587,169 @@ class _EnderecoSelectorSheetState extends ConsumerState<_EnderecoSelectorSheet> 
         constraints: const BoxConstraints(maxWidth: 800),
         child: Container(
           decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            color: AppColors.surface,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
           ),
-          padding: EdgeInsets.fromLTRB(24, 24, 24, MediaQuery.of(context).padding.bottom + 24),
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.xl,
+            AppSpacing.xl,
+            MediaQuery.of(context).padding.bottom + AppSpacing.xl,
+          ),
           constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
           child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Selecionar Endereço',
-                style: TextStyle(fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.bold),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Selecionar Endereço', style: AppTextStyles.headlineLarge),
+                  IconButton(
+                    icon: const Icon(LucideIcons.x),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
               ),
-              IconButton(
-                icon: const Icon(LucideIcons.x),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: StreamBuilder<List<Endereco>>(
-              stream: ref.read(firebaseRepositoryProvider).getUserEnderecos(widget.userId),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator(color: Colors.black));
-                }
-                
-                final enderecos = snapshot.data ?? [];
-                if (enderecos.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(LucideIcons.mapPinOff, size: 48, color: Colors.grey),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Nenhum endereço cadastrado.',
-                          style: TextStyle(fontFamily: 'Inter', color: Colors.grey),
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton.icon(
-                          onPressed: () {
-                            Navigator.pop(context);
-                            Navigator.push(context, MaterialPageRoute(builder: (_) => const AddressesView()));
-                          },
-                          icon: const Icon(LucideIcons.plus, color: Colors.white),
-                          label: const Text('Cadastrar Endereço', style: TextStyle(color: Colors.white)),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.black,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
+              const SizedBox(height: AppSpacing.base),
+              Expanded(
+                child: StreamBuilder<List<Endereco>>(
+                  stream: ref.read(firebaseRepositoryProvider).getUserEnderecos(widget.userId),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator(color: AppColors.black));
+                    }
 
-                return ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: enderecos.length,
-                  itemBuilder: (context, index) {
-                    final endereco = enderecos[index];
-                    final isSelected = _enderecoSelecionado?.id == endereco.id;
-                    return GestureDetector(
-                      onTap: () => _selecionarEndereco(endereco),
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: isSelected ? Colors.grey.shade100 : Colors.white,
-                          border: Border.all(
-                            color: isSelected ? Colors.black : Colors.grey.shade300,
-                            width: isSelected ? 2 : 1,
-                          ),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
+                    final enderecos = snapshot.data ?? [];
+                    if (enderecos.isEmpty) {
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(
-                              isSelected ? LucideIcons.checkCircle2 : LucideIcons.circle,
-                              color: isSelected ? Colors.black : Colors.grey,
+                            const Icon(LucideIcons.mapPinOff, size: 48, color: AppColors.textDisabled),
+                            const SizedBox(height: AppSpacing.base),
+                            Text(
+                              'Nenhum endereço cadastrado.',
+                              style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
                             ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    endereco.titulo.isNotEmpty ? endereco.titulo : 'Endereço',
-                                    style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${endereco.logradouro}, ${endereco.numero} - ${endereco.bairro}',
-                                    style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: Colors.grey.shade700),
-                                  ),
-                                ],
+                            const SizedBox(height: AppSpacing.base),
+                            FilledButton.icon(
+                              onPressed: () {
+                                Navigator.pop(context);
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const AddressesView()),
+                                );
+                              },
+                              icon: const Icon(LucideIcons.plus, color: AppColors.surface),
+                              label: Text(
+                                'Cadastrar Endereço',
+                                style: AppTextStyles.titleMedium.copyWith(color: AppColors.surface),
+                              ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.black,
+                                shape: RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
                               ),
                             ),
                           ],
                         ),
-                      ),
+                      );
+                    }
+
+                    return ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: enderecos.length,
+                      itemBuilder: (context, index) {
+                        final endereco = enderecos[index];
+                        final isSelected = _enderecoSelecionado?.id == endereco.id;
+                        return GestureDetector(
+                          onTap: () => _selecionarEndereco(endereco),
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                            padding: const EdgeInsets.all(AppSpacing.base),
+                            decoration: BoxDecoration(
+                              color: isSelected ? AppColors.background : AppColors.surface,
+                              border: Border.all(
+                                color: isSelected ? AppColors.black : AppColors.border,
+                                width: isSelected ? 2 : 1,
+                              ),
+                              borderRadius: AppRadius.mdAll,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  isSelected ? LucideIcons.checkCircle2 : LucideIcons.circle,
+                                  color: isSelected ? AppColors.black : AppColors.textSecondary,
+                                ),
+                                const SizedBox(width: AppSpacing.base),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        endereco.titulo.isNotEmpty ? endereco.titulo : 'Endereço',
+                                        style: AppTextStyles.titleMedium,
+                                      ),
+                                      const SizedBox(height: AppSpacing.xs),
+                                      Text(
+                                        '${endereco.logradouro}, ${endereco.numero} - ${endereco.bairro}',
+                                        style: AppTextStyles.bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     );
                   },
-                );
-              },
-            ),
-          ),
-          if (_enderecoSelecionado != null) ...[
-            const Divider(height: 32),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Subtotal:', style: TextStyle(fontFamily: 'Inter', color: Colors.grey)),
-                Text('R\$ ${widget.totalItems.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontFamily: 'Inter')),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Frete:', style: TextStyle(fontFamily: 'Inter', color: Colors.grey)),
-                Text('R\$ ${_frete.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Total:', style: TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.bold)),
-                Text(
-                  'R\$ ${(widget.totalItems + _frete).toStringAsFixed(2).replaceAll('.', ',')}',
-                  style: const TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: ElevatedButton(
-                onPressed: () => widget.onConfirm(_enderecoSelecionado!, _frete),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.black,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: const Text(
-                  'Confirmar Pedido',
-                  style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, color: Colors.white, fontSize: 16),
                 ),
               ),
-            ),
-          ]
-        ],
+              if (_enderecoSelecionado != null) ...[
+                const Divider(height: AppSpacing.xxl),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Subtotal:', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
+                    Text(formatPrice(widget.totalItems), style: AppTextStyles.bodyMedium),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Frete:', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
+                    Text(formatPrice(_frete), style: AppTextStyles.titleMedium),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Total:', style: AppTextStyles.headlineMedium),
+                    Text(formatPrice(widget.totalItems + _frete), style: AppTextStyles.headlineMedium),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: FilledButton(
+                    onPressed: () => widget.onConfirm(_enderecoSelecionado!, _frete),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.black,
+                      shape: RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
+                    ),
+                    child: Text(
+                      'Confirmar Pedido',
+                      style: AppTextStyles.titleLarge.copyWith(color: AppColors.surface),
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -761,9 +766,9 @@ class _QtyButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        child: Icon(icon, size: 14, color: const Color(0xFF1A1A1A)),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Icon(icon, size: 14, color: AppColors.black),
       ),
     );
   }

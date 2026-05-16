@@ -4,6 +4,8 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../controllers/auth_controller.dart';
 import '../controllers/cart_controller.dart';
 import '../controllers/product_controller.dart';
+import '../utils/app_theme.dart';
+import '../utils/responsive.dart';
 import 'widgets/app_drawer.dart';
 import 'widgets/product_card.dart';
 import 'widgets/product_search_delegate.dart';
@@ -11,11 +13,6 @@ import 'widgets/product_search_delegate.dart';
 final selectedCategoryProvider = StateProvider<String>((ref) => 'Todos');
 final _categoriasDisponiveis = ['Todos', 'Blusas', 'Calças', 'Shorts', 'Sapatos', 'Conjuntos', 'Acessórios', 'Outros'];
 
-/// Tela principal do aplicativo (Catálogo/Vitrine).
-/// 
-/// Esta tela escuta o [produtosProvider] para exibir em tempo real todos
-/// os produtos armazenados no Firestore. Exibe um [GridView] de [ProductCard]s.
-/// Possui também um gerador automático de dados para testes na ausência de produtos.
 class CatalogView extends ConsumerWidget {
   final VoidCallback? onGoToCart;
   const CatalogView({super.key, this.onGoToCart});
@@ -28,71 +25,31 @@ class CatalogView extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: const Color(0xFFF7FAFD),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.grey.shade200, width: 2),
+              color: AppColors.background,
+              borderRadius: AppRadius.lgAll,
+              border: Border.all(color: AppColors.border, width: 2),
             ),
             child: const Icon(LucideIcons.shirt, size: 48, color: Colors.grey),
           ),
-          const SizedBox(height: 24),
-          const Text(
-            'Catálogo a ser atualizado',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1A1A1A),
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Novas peças chegarão em breve. Volte mais\ntarde!',
+          const SizedBox(height: AppSpacing.xl),
+          Text('Catálogo a ser atualizado', style: AppTextStyles.headlineLarge),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Novas peças chegarão em breve. Volte mais tarde!',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 14,
-              color: Color(0xFF5F6368),
-            ),
+            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: AppSpacing.xxl),
           OutlinedButton(
-            onPressed: () {
-              ref.invalidate(produtosProvider);
-            },
+            onPressed: () => ref.invalidate(produtosProvider),
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.black,
-              side: const BorderSide(color: Colors.black, width: 1),
+              foregroundColor: AppColors.black,
+              side: const BorderSide(color: AppColors.black),
               padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
+              shape: RoundedRectangleBorder(borderRadius: AppRadius.smAll),
             ),
-            child: const Text(
-              'Recarregar Página',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            child: Text('Recarregar Página', style: AppTextStyles.labelLarge),
           ),
-          /* 
-          TextButton.icon(
-            onPressed: () async {
-              final repository = ref.read(firebaseRepositoryProvider);
-              final dummyProducts = [
-                // ... dummy data ...
-              ];
-              for (var p in dummyProducts) {
-                await repository.addProduto(p, null);
-              }
-            },
-            icon: const Icon(LucideIcons.database, color: Colors.grey),
-            label: const Text(
-              'Gerar Dados de Teste',
-              style: TextStyle(fontFamily: 'Inter', color: Colors.grey),
-            ),
-          )
-          */
         ],
       ),
     );
@@ -101,83 +58,55 @@ class CatalogView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final produtosAsyncValue = ref.watch(produtosProvider);
+    final hPad = context.hPadding;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7FAFD),
       drawer: const AppDrawer(),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
         leading: Builder(
-          builder: (context) => IconButton(
-            icon: const Icon(LucideIcons.menu, color: Colors.black),
-            onPressed: () {
-              Scaffold.of(context).openDrawer();
-            },
+          builder: (ctx) => IconButton(
+            icon: const Icon(LucideIcons.menu, color: AppColors.black),
+            onPressed: () => Scaffold.of(ctx).openDrawer(),
           ),
         ),
-        title: const Text(
-          'William Modas',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
-            color: Colors.black,
-          ),
-        ),
+        title: Text('William Modas', style: AppTextStyles.headlineLarge),
         actions: [
           Builder(
-            builder: (context) {
-              final isAdmin = ref.watch(currentUserProvider).value?.isAdmin ?? false;
+            builder: (ctx) {
+              final isAdmin   = ref.watch(currentUserProvider).value?.isAdmin ?? false;
               final cartCount = ref.watch(cartTotalItemsProvider);
-              final produtosLista = ref.watch(produtosProvider).valueOrNull ?? [];
-              
+              final produtos  = ref.watch(produtosProvider).valueOrNull ?? [];
+
               return Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    icon: const Icon(LucideIcons.search, color: Colors.black),
-                    onPressed: () {
-                      showSearch(
-                        context: context,
-                        delegate: ProductSearchDelegate(produtosLista),
-                      );
-                    },
+                    icon: const Icon(LucideIcons.search, color: AppColors.black),
+                    onPressed: () => showSearch(
+                      context: ctx,
+                      delegate: ProductSearchDelegate(produtos),
+                    ),
                   ),
                   if (!isAdmin)
-                    Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        IconButton(
-                          icon: const Icon(LucideIcons.shoppingCart, color: Colors.black),
-                          onPressed: onGoToCart,
-                        ),
-                        if (cartCount > 0)
-                          Positioned(
-                            top: 4,
-                            right: 4,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.black,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: Colors.white, width: 1.5),
-                              ),
-                              constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                              child: Text(
-                                cartCount > 9 ? '9+' : '$cartCount',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
+                    IconButton(
+                      onPressed: onGoToCart,
+                      icon: Badge(
+                        isLabelVisible: cartCount > 0,
+                        backgroundColor: AppColors.black,
+                        label: Text(
+                          cartCount > 9 ? '9+' : '$cartCount',
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
                           ),
-                      ],
+                        ),
+                        child: const Icon(LucideIcons.shoppingCart, color: AppColors.black),
+                      ),
                     ),
                 ],
               );
@@ -188,94 +117,92 @@ class CatalogView extends ConsumerWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-            child: Text(
-              'Catálogo',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1A1A1A),
-              ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: hPad, vertical: AppSpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Catálogo', style: AppTextStyles.displayLarge),
+                const SizedBox(height: 4),
+                Text(
+                  'Explore nossas mais recentes coleções de moda premium.',
+                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
+                ),
+              ],
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16.0),
-            child: Text(
-              'Explore nossas mais recentes coleções de moda premium.',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14,
-                color: Color(0xFF5F6368),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          // --- Category Filters ---
+          const SizedBox(height: AppSpacing.sm),
           SizedBox(
             height: 40,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: EdgeInsets.symmetric(horizontal: hPad),
               itemCount: _categoriasDisponiveis.length,
-              itemBuilder: (context, index) {
-                final cat = _categoriasDisponiveis[index];
+              itemBuilder: (context, i) {
+                final cat        = _categoriasDisponiveis[i];
                 final isSelected = ref.watch(selectedCategoryProvider) == cat;
                 return Padding(
-                  padding: const EdgeInsets.only(right: 8.0),
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
                   child: FilterChip(
                     label: Text(
                       cat,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        color: isSelected ? Colors.white : Colors.black87,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                      style: AppTextStyles.labelLarge.copyWith(
+                        color: isSelected ? Colors.white : AppColors.textPrimary,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
                       ),
                     ),
                     selected: isSelected,
                     onSelected: (_) => ref.read(selectedCategoryProvider.notifier).state = cat,
-                    backgroundColor: Colors.white,
-                    selectedColor: Colors.black,
+                    backgroundColor: AppColors.surface,
+                    selectedColor: AppColors.black,
                     checkmarkColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      side: BorderSide(color: isSelected ? Colors.black : Colors.grey.shade300),
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                      side: BorderSide(color: isSelected ? AppColors.black : AppColors.border),
                     ),
                   ),
                 );
               },
             ),
           ),
-          const SizedBox(height: 16),
-          // --- Product Grid ---
+          const SizedBox(height: AppSpacing.base),
           Expanded(
             child: produtosAsyncValue.when(
               data: (produtos) {
-                final catSelecionada = ref.watch(selectedCategoryProvider);
-                final produtosFiltrados = catSelecionada == 'Todos' 
-                    ? produtos 
-                    : produtos.where((p) => p.categoria == catSelecionada).toList();
+                final cat = ref.watch(selectedCategoryProvider);
+                final filtrados = cat == 'Todos'
+                    ? produtos
+                    : produtos.where((p) => p.categoria == cat).toList();
 
-                if (produtosFiltrados.isEmpty) {
-                  return _buildEmptyState(ref);
-                }
-                return GridView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 220,
-                    childAspectRatio: 0.58,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
-                  ),
-                  itemCount: produtosFiltrados.length,
-                  itemBuilder: (BuildContext context, int index) {
-                    return ProductCard(produto: produtosFiltrados[index]);
+                if (filtrados.isEmpty) return _buildEmptyState(ref);
+
+                return LayoutBuilder(
+                  builder: (ctx, constraints) {
+                    final width = constraints.maxWidth;
+                    final cols = width >= AppBreakpoints.desktop
+                        ? 4
+                        : width >= AppBreakpoints.tablet
+                            ? 3
+                            : 2;
+
+                    return GridView.builder(
+                      padding: EdgeInsets.symmetric(horizontal: hPad, vertical: AppSpacing.sm),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: cols,
+                        childAspectRatio: 0.58,
+                        crossAxisSpacing: AppSpacing.base,
+                        mainAxisSpacing: AppSpacing.base,
+                      ),
+                      itemCount: filtrados.length,
+                      itemBuilder: (_, i) => ProductCard(produto: filtrados[i]),
+                    );
                   },
                 );
               },
-              loading: () => const Center(child: CircularProgressIndicator(color: Colors.black)),
-              error: (error, stack) => Center(child: Text('Erro: $error')),
+              loading: () => const Center(child: CircularProgressIndicator(color: AppColors.black)),
+              error: (e, _) => Center(
+                child: Text('Erro ao carregar produtos', style: AppTextStyles.bodyMedium),
+              ),
             ),
           ),
         ],
