@@ -6,6 +6,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/order_controller.dart';
 import '../../models/pedido.dart';
+import '../../repositories/firebase_repository.dart';
 import '../../utils/app_theme.dart';
 import '../widgets/status_badge.dart';
 import 'order_details_view.dart';
@@ -130,13 +131,79 @@ class OrdersView extends ConsumerWidget {
   }
 }
 
-class _PedidoCard extends StatelessWidget {
+class _PedidoCard extends ConsumerStatefulWidget {
   final Pedido pedido;
   final bool isAdmin;
   const _PedidoCard({required this.pedido, required this.isAdmin});
 
   @override
+  ConsumerState<_PedidoCard> createState() => _PedidoCardState();
+}
+
+class _PedidoCardState extends ConsumerState<_PedidoCard> {
+  bool _cancelando = false;
+
+  Future<void> _cancelarPedido() async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
+        title: const Column(
+          children: [
+            Icon(LucideIcons.alertTriangle, color: AppColors.error, size: 32),
+            SizedBox(height: AppSpacing.base),
+            Text('Cancelar Pedido?', style: AppTextStyles.headlineMedium),
+          ],
+        ),
+        content: Text(
+          'Tem certeza que deseja cancelar este pedido? O estoque será restaurado automaticamente.',
+          textAlign: TextAlign.center,
+          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
+        ),
+        actionsAlignment: MainAxisAlignment.spaceEvenly,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Voltar', style: AppTextStyles.titleMedium),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error,
+              shape: RoundedRectangleBorder(borderRadius: AppRadius.smAll),
+            ),
+            child: Text(
+              'Cancelar pedido',
+              style: AppTextStyles.titleMedium.copyWith(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar != true || !mounted) return;
+
+    setState(() => _cancelando = true);
+    try {
+      await ref.read(firebaseRepositoryProvider).cancelarPedido(widget.pedido);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erro ao cancelar pedido: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _cancelando = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final pedido = widget.pedido;
+    final isAdmin = widget.isAdmin;
     final dataFormatada = DateFormat('dd/MM/yyyy · HH:mm').format(pedido.dataCriacao);
     final color = StatusInfo.colorOf(pedido.status);
     final icon  = StatusInfo.iconOf(pedido.status);
@@ -264,6 +331,38 @@ class _PedidoCard extends StatelessWidget {
                       ),
                     ],
                   ),
+
+                  // Botão cancelar — visível apenas para cliente, pedido pendente
+                  if (!isAdmin && pedido.status == 'pendente') ...[
+                    const SizedBox(height: AppSpacing.md),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _cancelando ? null : _cancelarPedido,
+                        icon: _cancelando
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: AppColors.error),
+                              )
+                            : const Icon(LucideIcons.x,
+                                size: 16, color: AppColors.error),
+                        label: Text(
+                          _cancelando ? 'Cancelando...' : 'Cancelar Pedido',
+                          style: AppTextStyles.labelLarge
+                              .copyWith(color: AppColors.error),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(
+                              color: Color(0xFFFFE0E0), width: 1),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: AppRadius.smAll),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

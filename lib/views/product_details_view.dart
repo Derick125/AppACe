@@ -1,12 +1,15 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../controllers/auth_controller.dart';
 import '../controllers/cart_controller.dart';
 import '../controllers/navigation_controller.dart';
 import '../controllers/product_controller.dart';
+import '../models/avaliacao.dart';
 import '../models/produto.dart';
+import '../repositories/firebase_repository.dart';
 import '../utils/app_alerts.dart';
 import '../utils/app_theme.dart';
 import 'management_view.dart';
@@ -336,6 +339,8 @@ class _ProductDetailsViewState extends ConsumerState<ProductDetailsView> {
                           _buildFeatureCard(LucideIcons.award, 'QUALIDADE PREMIUM\n100% Garantido'),
                         ],
                       ),
+                      const SizedBox(height: AppSpacing.xxl),
+                      _ReviewsSection(produtoId: p.id),
                       const SizedBox(height: 80),
                     ],
                   ),
@@ -462,6 +467,236 @@ class _TagChip extends StatelessWidget {
       child: Text(
         label,
         style: AppTextStyles.labelSmall.copyWith(fontWeight: FontWeight.bold),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Seção de Avaliações
+// ─────────────────────────────────────────────────────────────
+
+class _ReviewsSection extends ConsumerWidget {
+  final String produtoId;
+  const _ReviewsSection({required this.produtoId});
+
+  void _showReviewDialog(
+      BuildContext context, WidgetRef ref, String userId, String userNome) {
+    double nota = 5;
+    final comentarioC = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx2, setS) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
+          title: const Text('Avaliar Produto',
+              style: AppTextStyles.headlineMedium),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RatingBar.builder(
+                initialRating: nota,
+                minRating: 1,
+                allowHalfRating: true,
+                itemCount: 5,
+                itemSize: 40,
+                glow: false,
+                itemBuilder: (context, index) =>
+                    const Icon(Icons.star_rounded, color: Colors.amber),
+                onRatingUpdate: (r) => setS(() => nota = r),
+              ),
+              const SizedBox(height: AppSpacing.base),
+              TextField(
+                controller: comentarioC,
+                maxLines: 3,
+                maxLength: 200,
+                decoration: InputDecoration(
+                  hintText: 'Deixe um comentário (opcional)',
+                  hintStyle: AppTextStyles.bodySmall,
+                  border: OutlineInputBorder(borderRadius: AppRadius.smAll),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: AppRadius.smAll,
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: AppRadius.smAll,
+                    borderSide:
+                        const BorderSide(color: AppColors.black, width: 2),
+                  ),
+                  contentPadding: const EdgeInsets.all(AppSpacing.base),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                final avaliacao = Avaliacao(
+                  id: '',
+                  userId: userId,
+                  userNome: userNome,
+                  nota: nota,
+                  comentario: comentarioC.text.trim(),
+                  dataCriacao: DateTime.now(),
+                );
+                await ref
+                    .read(firebaseRepositoryProvider)
+                    .adicionarAvaliacao(produtoId, avaliacao);
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.black,
+                shape: RoundedRectangleBorder(borderRadius: AppRadius.smAll),
+              ),
+              child: const Text('Publicar'),
+            ),
+          ],
+        ),
+      ),
+    ).then((_) => comentarioC.dispose());
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final userAsync = ref.watch(currentUserProvider);
+    final user = userAsync.value;
+
+    return StreamBuilder<List<Avaliacao>>(
+      stream: ref.read(firebaseRepositoryProvider).getAvaliacoes(produtoId),
+      builder: (context, snapshot) {
+        final avaliacoes = snapshot.data ?? [];
+        final media = avaliacoes.isEmpty
+            ? 0.0
+            : avaliacoes.map((a) => a.nota).reduce((a, b) => a + b) /
+                avaliacoes.length;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── Header da seção ──
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('AVALIAÇÕES', style: AppTextStyles.caption),
+                    const SizedBox(height: AppSpacing.xs),
+                    Row(
+                      children: [
+                        if (avaliacoes.isNotEmpty)
+                          RatingBarIndicator(
+                            rating: media,
+                            itemBuilder: (_, _) =>
+                                const Icon(Icons.star_rounded, color: Colors.amber),
+                            itemCount: 5,
+                            itemSize: 18,
+                          ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          avaliacoes.isEmpty
+                              ? 'Sem avaliações ainda'
+                              : '${media.toStringAsFixed(1)} · ${avaliacoes.length} avaliação${avaliacoes.length != 1 ? 'ões' : ''}',
+                          style: AppTextStyles.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                if (user?.isClient == true)
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        _showReviewDialog(context, ref, user!.id, user.nome),
+                    icon: const Icon(Icons.star_outline, size: 16),
+                    label: const Text('Avaliar',
+                        style: AppTextStyles.labelLarge),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.black,
+                      side: const BorderSide(color: AppColors.black),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.smAll),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs),
+                    ),
+                  ),
+              ],
+            ),
+
+            // ── Lista de avaliações ──
+            if (avaliacoes.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.base),
+              ...avaliacoes.take(5).map((a) => _ReviewCard(avaliacao: a)),
+            ] else ...[
+              const SizedBox(height: AppSpacing.base),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.base),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: AppRadius.smAll,
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Text(
+                  'Seja o primeiro a avaliar este produto!',
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodySmall
+                      .copyWith(color: AppColors.textSecondary),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ReviewCard extends StatelessWidget {
+  final Avaliacao avaliacao;
+  const _ReviewCard({required this.avaliacao});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.base),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(avaliacao.userNome, style: AppTextStyles.titleMedium),
+              RatingBarIndicator(
+                rating: avaliacao.nota,
+                itemBuilder: (context, index) =>
+                    const Icon(Icons.star_rounded, color: Colors.amber),
+                itemCount: 5,
+                itemSize: 14,
+              ),
+            ],
+          ),
+          if (avaliacao.comentario.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              avaliacao.comentario,
+              style: AppTextStyles.bodySmall
+                  .copyWith(color: AppColors.textSecondary, height: 1.4),
+            ),
+          ],
+        ],
       ),
     );
   }

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -8,6 +10,8 @@ import '../controllers/navigation_controller.dart';
 import '../controllers/order_controller.dart';
 import '../models/pedido.dart';
 import '../providers/shared_prefs_provider.dart';
+import '../repositories/firebase_repository.dart';
+import '../services/notification_service.dart';
 import '../utils/app_theme.dart';
 import '../utils/responsive.dart';
 import 'widgets/status_badge.dart';
@@ -32,6 +36,105 @@ class MainLayout extends ConsumerStatefulWidget {
 const _orderStatusCacheKey = 'order_status_cache';
 
 class _MainLayoutState extends ConsumerState<MainLayout> {
+  StreamSubscription<RemoteMessage>? _fcmForegroundSub;
+  StreamSubscription<RemoteMessage>? _fcmTapSub;
+
+  @override
+  void initState() {
+    super.initState();
+    if (NotificationService.isSupported) _initFcm();
+  }
+
+  Future<void> _initFcm() async {
+    await NotificationService.initialize();
+    final token = await NotificationService.getToken();
+    if (token != null && mounted) {
+      final uid = ref.read(authStateProvider).value?.uid;
+      if (uid != null) {
+        ref.read(firebaseRepositoryProvider).salvarTokenFcm(uid, token).ignore();
+      }
+    }
+
+    // Mensagem que abriu o app a partir de notificação (app estava encerrado)
+    final initial = await NotificationService.initialMessage;
+    if (initial != null && mounted) _handleNotificationTap(initial);
+
+    // Mensagem recebida com o app em foreground → SnackBar
+    _fcmForegroundSub = NotificationService.onForegroundMessage.listen((msg) {
+      if (!mounted) return;
+      _showFcmSnackBar(msg);
+    });
+
+    // Toque em notificação com app em background → navega
+    _fcmTapSub = NotificationService.onNotificationTap.listen((msg) {
+      if (!mounted) return;
+      _handleNotificationTap(msg);
+    });
+  }
+
+  void _showFcmSnackBar(RemoteMessage message) {
+    final title = message.notification?.title ?? 'William Modas';
+    final body = message.notification?.body ?? '';
+    final isOrderUpdate = message.data['type'] == 'order_status';
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: AppColors.black,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 5),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+            if (body.isNotEmpty)
+              Text(
+                body,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  color: Colors.white70,
+                ),
+              ),
+          ],
+        ),
+        action: isOrderUpdate
+            ? SnackBarAction(
+                label: 'Ver pedidos',
+                textColor: Colors.white,
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const OrdersView()),
+                ),
+              )
+            : null,
+      ),
+    );
+  }
+
+  void _handleNotificationTap(RemoteMessage message) {
+    if (message.data['type'] == 'order_status') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const OrdersView()),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _fcmForegroundSub?.cancel();
+    _fcmTapSub?.cancel();
+    super.dispose();
+  }
+
   void _showOrderStatusNotification(BuildContext context, Pedido pedido) {
     final color = StatusInfo.colorOf(pedido.status);
     final icon  = StatusInfo.iconOf(pedido.status);

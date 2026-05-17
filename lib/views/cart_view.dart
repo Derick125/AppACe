@@ -10,11 +10,15 @@ import '../models/cart_item.dart';
 import '../models/pedido.dart';
 import '../models/endereco.dart';
 import '../repositories/firebase_repository.dart';
+import '../providers/coupon_provider.dart';
 import '../utils/app_alerts.dart';
 import '../utils/app_theme.dart';
 import '../utils/constants.dart';
 import '../utils/shipping_calculator.dart';
 import 'account_sections/addresses_view.dart';
+
+// Provider local para forma de pagamento selecionada no checkout
+final _pagamentoProvider = StateProvider<String>((ref) => 'pix');
 
 class CartView extends ConsumerWidget {
   final VoidCallback? onGoToCatalog;
@@ -22,6 +26,13 @@ class CartView extends ConsumerWidget {
   const CartView({super.key, this.onGoToCatalog, this.onBack});
 
   /// Sequência: monta pedido → salva no Firestore (debita estoque) → limpa carrinho → abre WhatsApp.
+  static const _labelPagamento = {
+    'pix':      'PIX',
+    'credito':  'Cartão de Crédito',
+    'debito':   'Cartão de Débito',
+    'dinheiro': 'Dinheiro / Entrega',
+  };
+
   Future<void> _finalizarPedido(
     BuildContext context,
     WidgetRef ref,
@@ -34,7 +45,11 @@ class CartView extends ConsumerWidget {
     final user = ref.read(currentUserProvider).value;
     if (user == null) return;
 
-    final total = ref.read(cartProvider.notifier).totalValor;
+    final subtotal = ref.read(cartProvider.notifier).totalValor;
+    final coupon = ref.read(couponProvider);
+    final desconto = coupon.discountAmount(subtotal);
+    final total = subtotal - desconto;
+    final metodoPagamento = ref.read(_pagamentoProvider);
 
     final pedidoItens = itens.map((item) => PedidoItem(
       produtoId: item.produto.id,
@@ -57,6 +72,7 @@ class CartView extends ConsumerWidget {
       enderecoEntrega:
           '${endereco.logradouro}, ${endereco.numero} - ${endereco.bairro}, ${endereco.cidade}-${endereco.estado}',
       valorFrete: frete,
+      metodoPagamento: metodoPagamento,
     );
 
     try {
@@ -116,11 +132,14 @@ class CartView extends ConsumerWidget {
     buffer.writeln('CEP: ${endereco.cep}');
     buffer.writeln('');
     buffer.writeln('*VALORES:*');
-    buffer.writeln('Subtotal: ${formatPrice(total)}');
+    buffer.writeln('Subtotal: ${formatPrice(subtotal)}');
+    if (coupon.isApplied) {
+      buffer.writeln('Cupom (${coupon.code} -${coupon.discountPercent.toStringAsFixed(0)}%): -${formatPrice(desconto)}');
+    }
     buffer.writeln('Frete: ${formatPrice(frete)}');
     buffer.writeln('*Total a Pagar: ${formatPrice(total + frete)}*');
     buffer.writeln('');
-    buffer.writeln('Aguardando confirmação e chave PIX para pagamento!');
+    buffer.writeln('*Forma de Pagamento:* ${_labelPagamento[metodoPagamento] ?? metodoPagamento}');
 
     final uri = Uri.parse(
       'https://wa.me/${AppConstants.storeWhatsAppNumber}?text=${Uri.encodeComponent(buffer.toString())}',
@@ -288,7 +307,12 @@ class CartView extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: ListView.builder(
-                        padding: const EdgeInsets.all(AppSpacing.xl),
+                        padding: const EdgeInsets.only(
+                          left: AppSpacing.xl,
+                          right: AppSpacing.xl,
+                          top: AppSpacing.xl,
+                          bottom: AppSpacing.xxxl,
+                        ),
                         itemCount: itens.length,
                         itemBuilder: (context, index) => _CartItemCard(item: itens[index]),
                       ),
@@ -349,6 +373,10 @@ class CartView extends ConsumerWidget {
   }
 
   Widget _buildOrderSummary(BuildContext context, WidgetRef ref, double total) {
+    final coupon = ref.watch(couponProvider);
+    final desconto = coupon.discountAmount(total);
+    final totalComDesconto = total - desconto;
+
     return Container(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.xl,
@@ -373,6 +401,13 @@ class CartView extends ConsumerWidget {
           children: [
             const Text('Resumo do Pedido', style: AppTextStyles.titleLarge),
             const SizedBox(height: AppSpacing.base),
+            // ── Seletor de pagamento ──
+            const _PaymentSelector(),
+            const SizedBox(height: AppSpacing.base),
+            // ── Campo de cupom ──
+            _CouponField(coupon: coupon),
+            const SizedBox(height: AppSpacing.base),
+            // ── Linhas de resumo ──
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -380,6 +415,22 @@ class CartView extends ConsumerWidget {
                 Text(formatPrice(total), style: AppTextStyles.bodyMedium),
               ],
             ),
+            if (coupon.isApplied) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Cupom (${coupon.code} -${coupon.discountPercent.toStringAsFixed(0)}%)',
+                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.success),
+                  ),
+                  Text(
+                    '-${formatPrice(desconto)}',
+                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.success),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: AppSpacing.sm),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -396,7 +447,7 @@ class CartView extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text('Total', style: AppTextStyles.headlineMedium),
-                Text(formatPrice(total), style: AppTextStyles.headlineMedium),
+                Text(formatPrice(totalComDesconto), style: AppTextStyles.headlineMedium),
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -414,7 +465,7 @@ class CartView extends ConsumerWidget {
                     backgroundColor: Colors.transparent,
                     builder: (ctx) => _EnderecoSelectorSheet(
                       userId: user.id,
-                      totalItems: total,
+                      totalItems: totalComDesconto,
                       onConfirm: (endereco, frete) {
                         Navigator.pop(ctx);
                         _finalizarPedido(context, ref, endereco, frete);
@@ -770,6 +821,254 @@ class _QtyButton extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.sm),
         child: Icon(icon, size: 14, color: AppColors.black),
       ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Campo de Cupom de Desconto
+// ─────────────────────────────────────────────────────────────
+
+class _CouponField extends ConsumerStatefulWidget {
+  final CouponState coupon;
+  const _CouponField({required this.coupon});
+
+  @override
+  ConsumerState<_CouponField> createState() => _CouponFieldState();
+}
+
+class _CouponFieldState extends ConsumerState<_CouponField> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final coupon = widget.coupon;
+
+    if (coupon.isApplied) {
+      return Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.base, vertical: AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppColors.success.withValues(alpha: 0.08),
+          borderRadius: AppRadius.smAll,
+          border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          children: [
+            const Icon(LucideIcons.tag, size: 18, color: AppColors.success),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Cupom aplicado: ${coupon.code}',
+                    style: AppTextStyles.titleMedium
+                        .copyWith(color: AppColors.success),
+                  ),
+                  Text(
+                    '${coupon.discountPercent.toStringAsFixed(0)}% de desconto',
+                    style: AppTextStyles.labelSmall
+                        .copyWith(color: AppColors.success),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: const Icon(LucideIcons.x,
+                  size: 18, color: AppColors.textSecondary),
+              onPressed: () {
+                _controller.clear();
+                ref.read(couponProvider.notifier).remove();
+              },
+              tooltip: 'Remover cupom',
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextFormField(
+                controller: _controller,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  hintText: 'Código do cupom',
+                  hintStyle: AppTextStyles.bodySmall,
+                  prefixIcon: const Icon(LucideIcons.tag,
+                      size: 18, color: AppColors.textSecondary),
+                  border: OutlineInputBorder(
+                    borderRadius: AppRadius.smAll,
+                    borderSide:
+                        const BorderSide(color: AppColors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: AppRadius.smAll,
+                    borderSide:
+                        const BorderSide(color: AppColors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: AppRadius.smAll,
+                    borderSide:
+                        const BorderSide(color: AppColors.black, width: 1.5),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.base,
+                      vertical: AppSpacing.md),
+                ),
+                style: AppTextStyles.bodyMedium,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            SizedBox(
+              height: 50,
+              child: FilledButton(
+                onPressed: coupon.isLoading
+                    ? null
+                    : () => ref
+                        .read(couponProvider.notifier)
+                        .apply(_controller.text),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.black,
+                  disabledBackgroundColor: AppColors.border,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.smAll),
+                ),
+                child: coupon.isLoading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2),
+                      )
+                    : Text('Aplicar',
+                        style: AppTextStyles.labelLarge
+                            .copyWith(color: Colors.white)),
+              ),
+            ),
+          ],
+        ),
+        if (coupon.error != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            coupon.error!,
+            style:
+                AppTextStyles.labelSmall.copyWith(color: AppColors.error),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Seletor de Forma de Pagamento
+// ─────────────────────────────────────────────────────────────
+
+class _PaymentSelector extends ConsumerWidget {
+  const _PaymentSelector();
+
+  static const _opcoes = [
+    ('pix',      'PIX',                Icons.pix,              'Desconto PIX'),
+    ('credito',  'Crédito',            LucideIcons.creditCard, 'Até 6x'),
+    ('debito',   'Débito',             LucideIcons.creditCard, null),
+    ('dinheiro', 'Dinheiro',           Icons.payments_outlined, 'Na entrega'),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selecionado = ref.watch(_pagamentoProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Forma de Pagamento',
+          style: AppTextStyles.bodyMedium.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: AppSpacing.sm,
+          mainAxisSpacing: AppSpacing.sm,
+          childAspectRatio: 2.8,
+          children: _opcoes.map((op) {
+            final (key, label, icon, badge) = op;
+            final isSelected = selecionado == key;
+            return GestureDetector(
+              onTap: () =>
+                  ref.read(_pagamentoProvider.notifier).state = key,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? AppColors.black
+                      : AppColors.background,
+                  borderRadius: AppRadius.smAll,
+                  border: Border.all(
+                    color: isSelected
+                        ? AppColors.black
+                        : AppColors.border,
+                    width: isSelected ? 2 : 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      icon,
+                      size: 18,
+                      color: isSelected ? Colors.white : AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            label,
+                            style: AppTextStyles.labelLarge.copyWith(
+                              color: isSelected
+                                  ? Colors.white
+                                  : AppColors.textPrimary,
+                            ),
+                          ),
+                          if (badge != null)
+                            Text(
+                              badge,
+                              style: AppTextStyles.caption.copyWith(
+                                color: isSelected
+                                    ? Colors.white70
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ],
     );
   }
 }

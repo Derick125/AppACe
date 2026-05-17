@@ -150,3 +150,149 @@ InputDecoration appInputDecoration(String label, {IconData? icon}) {
     ),
   );
 }
+
+// =============================================================
+//  Extensão de contexto para cores adaptativas (Dark / Light)
+// =============================================================
+
+extension AppThemeX on BuildContext {
+  bool get isDark => Theme.of(this).brightness == Brightness.dark;
+
+  Color get cardColor =>
+      isDark ? const Color(0xFF1C1C1E) : AppColors.surface;
+
+  Color get scaffoldColor =>
+      isDark ? const Color(0xFF0D0D0D) : AppColors.background;
+
+  Color get borderColor =>
+      isDark ? const Color(0xFF2C2C2E) : AppColors.border;
+
+  Color get textPrimaryColor =>
+      isDark ? Colors.white : AppColors.textPrimary;
+
+  Color get textSecondaryColor =>
+      isDark ? const Color(0xFF8E8E93) : AppColors.textSecondary;
+}
+
+// =============================================================
+//  ThemeData centralizado — Light & Dark
+// =============================================================
+
+class AppThemeData {
+  AppThemeData._();
+
+  static const _font = 'Inter';
+
+  static ThemeData light() => ThemeData(
+        fontFamily: _font,
+        brightness: Brightness.light,
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: AppColors.black,
+          primary: AppColors.black,
+          surface: AppColors.surface,
+          brightness: Brightness.light,
+        ).copyWith(
+          onSurface: AppColors.textPrimary,
+          outline: AppColors.border,
+        ),
+        scaffoldBackgroundColor: AppColors.background,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          foregroundColor: AppColors.black,
+          iconTheme: IconThemeData(color: AppColors.black),
+        ),
+        bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+          backgroundColor: AppColors.surface,
+          selectedItemColor: AppColors.black,
+          unselectedItemColor: AppColors.textSecondary,
+          elevation: 0,
+        ),
+        navigationRailTheme: NavigationRailThemeData(
+          backgroundColor: AppColors.surface,
+          selectedIconTheme: const IconThemeData(color: AppColors.black),
+          unselectedIconTheme: IconThemeData(color: AppColors.textSecondary),
+        ),
+        drawerTheme:
+            const DrawerThemeData(backgroundColor: AppColors.background),
+        dividerColor: AppColors.border,
+        textTheme: const TextTheme(
+          displayLarge: AppTextStyles.displayLarge,
+          displayMedium: AppTextStyles.displayMedium,
+          headlineLarge: AppTextStyles.headlineLarge,
+          headlineMedium: AppTextStyles.headlineMedium,
+          titleLarge: AppTextStyles.titleLarge,
+          titleMedium: AppTextStyles.titleMedium,
+          bodyLarge: AppTextStyles.bodyLarge,
+          bodyMedium: AppTextStyles.bodyMedium,
+          bodySmall: AppTextStyles.bodySmall,
+          labelLarge: AppTextStyles.labelLarge,
+          labelSmall: AppTextStyles.labelSmall,
+        ),
+      );
+
+  static ThemeData dark() {
+    const darkBg = Color(0xFF0D0D0D);
+    const darkSurface = Color(0xFF1C1C1E);
+    const darkBorder = Color(0xFF2C2C2E);
+    const darkText = Colors.white;
+    const darkTextSec = Color(0xFF8E8E93);
+
+    return ThemeData(
+      fontFamily: _font,
+      brightness: Brightness.dark,
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: Colors.white,
+        primary: Colors.white,
+        surface: darkSurface,
+        brightness: Brightness.dark,
+      ).copyWith(
+        onSurface: darkText,
+        secondaryContainer: darkBg,
+        outline: darkBorder,
+      ),
+      scaffoldBackgroundColor: darkBg,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        foregroundColor: darkText,
+        iconTheme: IconThemeData(color: darkText),
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: darkSurface,
+        selectedItemColor: darkText,
+        unselectedItemColor: darkTextSec,
+        elevation: 0,
+      ),
+      navigationRailTheme: const NavigationRailThemeData(
+        backgroundColor: darkSurface,
+        selectedIconTheme: IconThemeData(color: darkText),
+        unselectedIconTheme: IconThemeData(color: darkTextSec),
+      ),
+      drawerTheme: const DrawerThemeData(backgroundColor: darkBg),
+      dividerColor: darkBorder,
+      cardColor: darkSurface,
+      textTheme: TextTheme(
+        displayLarge:
+            AppTextStyles.displayLarge.copyWith(color: darkText),
+        displayMedium:
+            AppTextStyles.displayMedium.copyWith(color: darkText),
+        headlineLarge:
+            AppTextStyles.headlineLarge.copyWith(color: darkText),
+        headlineMedium:
+            AppTextStyles.headlineMedium.copyWith(color: darkText),
+        titleLarge: AppTextStyles.titleLarge.copyWith(color: darkText),
+        titleMedium: AppTextStyles.titleMedium.copyWith(color: darkText),
+        bodyLarge: AppTextStyles.bodyLarge.copyWith(color: darkText),
+        bodyMedium: AppTextStyles.bodyMedium.copyWith(color: darkText),
+        bodySmall:
+            AppTextStyles.bodySmall.copyWith(color: darkTextSec),
+        labelLarge: AppTextStyles.labelLarge.copyWith(color: darkText),
+        labelSmall:
+            AppTextStyles.labelSmall.copyWith(color: darkTextSec),
+      ),
+    );
+  }
+}

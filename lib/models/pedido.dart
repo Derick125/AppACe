@@ -63,6 +63,9 @@ class Pedido {
   final String enderecoEntrega;
   final double valorFrete;
 
+  /// Forma de pagamento: 'pix' | 'credito' | 'debito' | 'dinheiro'
+  final String metodoPagamento;
+
   Pedido({
     required this.id,
     required this.userId,
@@ -75,6 +78,7 @@ class Pedido {
     this.observacoes = '',
     this.enderecoEntrega = '',
     this.valorFrete = 0.0,
+    this.metodoPagamento = 'pix',
   });
 
   /// Rótulo legível do [status] em português para exibição na UI.
@@ -100,6 +104,7 @@ class Pedido {
         'observacoes': observacoes,
         'enderecoEntrega': enderecoEntrega,
         'valorFrete': valorFrete,
+        'metodoPagamento': metodoPagamento,
       };
 
   factory Pedido.fromMap(Map<String, dynamic> map, String documentId) => Pedido(
@@ -116,5 +121,6 @@ class Pedido {
         observacoes: map['observacoes'] ?? '',
         enderecoEntrega: map['enderecoEntrega'] ?? '',
         valorFrete: (map['valorFrete'] as num?)?.toDouble() ?? 0.0,
+        metodoPagamento: map['metodoPagamento'] ?? 'pix',
       );
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/produto.dart';
 import '../../controllers/auth_controller.dart';
+import '../../providers/favorites_provider.dart';
 import '../../utils/app_theme.dart';
 import 'package:williammodasshop/views/product_details_view.dart';
 
@@ -101,6 +102,12 @@ class ProductCard extends ConsumerWidget {
                       ),
                     );
                   }),
+                  if (!isAdmin)
+                    Positioned(
+                      top: AppSpacing.sm,
+                      right: AppSpacing.sm,
+                      child: _FavoriteButton(produtoId: produto.id),
+                    ),
                   if (esgotado)
                     Positioned.fill(
                       child: ClipRRect(
@@ -176,6 +183,37 @@ class ProductCard extends ConsumerWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FavoriteButton extends ConsumerWidget {
+  final String produtoId;
+  const _FavoriteButton({required this.produtoId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isFav = ref.watch(favoritesProvider).contains(produtoId);
+    return GestureDetector(
+      onTap: () => ref.read(favoritesProvider.notifier).toggle(produtoId),
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.92),
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.1),
+              blurRadius: 4,
+            ),
+          ],
+        ),
+        child: Icon(
+          isFav ? Icons.favorite : Icons.favorite_border,
+          size: 18,
+          color: isFav ? AppColors.error : AppColors.textSecondary,
         ),
       ),
     );

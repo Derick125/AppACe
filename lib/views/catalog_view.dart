@@ -4,14 +4,17 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../controllers/auth_controller.dart';
 import '../controllers/cart_controller.dart';
 import '../controllers/product_controller.dart';
+import '../providers/catalog_filter_provider.dart';
 import '../utils/app_theme.dart';
 import '../utils/responsive.dart';
 import 'widgets/app_drawer.dart';
+import 'widgets/banner_carousel.dart';
 import 'widgets/product_card.dart';
 import 'widgets/product_search_delegate.dart';
 
-final selectedCategoryProvider = StateProvider<String>((ref) => 'Todos');
-final _categoriasDisponiveis = ['Todos', 'Blusas', 'Calças', 'Shorts', 'Sapatos', 'Conjuntos', 'Acessórios', 'Outros'];
+const _categoriasDisponiveis = [
+  'Todos', 'Blusas', 'Calças', 'Shorts', 'Sapatos', 'Conjuntos', 'Acessórios', 'Outros'
+];
 
 class CatalogView extends ConsumerWidget {
   final VoidCallback? onGoToCart;
@@ -132,6 +135,8 @@ class CatalogView extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
+          const BannerCarousel(),
+          const SizedBox(height: AppSpacing.base),
           SizedBox(
             height: 40,
             child: ListView.builder(
@@ -210,3 +215,4 @@ class CatalogView extends ConsumerWidget {
     );
   }
 }
+
