@@ -14,6 +14,8 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   FirebaseMessaging.onBackgroundMessage(onFcmBackgroundMessage);
+  // SharedPreferences precisa ser instanciado antes do runApp para ser
+  // injetado via ProviderScope.overrides e disponível desde o primeiro build.
   final sharedPrefs = await SharedPreferences.getInstance();
   runApp(
     ProviderScope(

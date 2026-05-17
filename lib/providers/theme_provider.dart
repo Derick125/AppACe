@@ -4,6 +4,8 @@ import 'shared_prefs_provider.dart';
 
 const _kThemeDarkKey = 'theme_is_dark';
 
+/// Gerencia o tema (claro/escuro) do app, persistindo a preferência
+/// via SharedPreferences para sobreviver a reinicializações.
 class ThemeNotifier extends Notifier<ThemeMode> {
   @override
   ThemeMode build() {
@@ -12,6 +14,7 @@ class ThemeNotifier extends Notifier<ThemeMode> {
     return isDark ? ThemeMode.dark : ThemeMode.light;
   }
 
+  /// Alterna entre tema claro e escuro e salva a preferência localmente.
   void toggle() {
     final goingDark = state != ThemeMode.dark;
     state = goingDark ? ThemeMode.dark : ThemeMode.light;

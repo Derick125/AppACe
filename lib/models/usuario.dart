@@ -1,3 +1,6 @@
+/// Representa um usuário autenticado da loja.
+/// [role] define as permissões: 'client' acessa o app normal;
+/// 'admin' acessa o painel de gerenciamento.
 class AppUser {
   final String id;
   final String nome;

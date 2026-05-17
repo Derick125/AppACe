@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../repositories/firebase_repository.dart';
 
+/// Estado imutável do cupom aplicado ao carrinho.
 class CouponState {
   final String code;
   final double discountPercent;
@@ -16,6 +17,7 @@ class CouponState {
     this.error,
   });
 
+  /// Calcula o valor do desconto sobre [total]. Retorna 0 se nenhum cupom aplicado.
   double discountAmount(double total) =>
       isApplied ? total * (discountPercent / 100) : 0;
 
@@ -36,10 +38,14 @@ class CouponState {
       );
 }
 
+/// Gerencia a validação e aplicação de cupons de desconto.
 class CouponNotifier extends Notifier<CouponState> {
   @override
   CouponState build() => const CouponState();
 
+  /// Valida o [code] no Firestore e aplica o desconto se ativo.
+  /// Normaliza para maiúsculas antes da consulta — os documentos de cupom
+  /// são salvos em uppercase no Firestore.
   Future<void> apply(String code) async {
     final trimmed = code.trim().toUpperCase();
     if (trimmed.isEmpty) return;

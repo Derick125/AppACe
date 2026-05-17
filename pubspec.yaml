@@ -45,6 +45,8 @@ dependencies:
   firebase_messaging: ^16.2.1  # Push Notifications via Firebase Cloud Messaging
   carousel_slider_plus: ^7.1.2  # Carrossel deslizável com autoplay para banners de imagem
   shimmer: ^3.0.0              # Efeito shimmer (esqueleto de carregamento) para banners
+  flutter_secure_storage: ^9.2.2  # Armazenamento seguro (Keychain/Keystore) para dados sensíveis
+  encrypt: ^5.0.3                 # Criptografia AES-256 para dados locais
 
 # =============================================================
 #  DEPENDÊNCIAS DE DESENVOLVIMENTO

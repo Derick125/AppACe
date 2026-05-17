@@ -1,0 +1,32 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAdmin() {
+      return request.auth != null &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Imagens de produtos — leitura pública, escrita apenas admin
+    match /produtos/{allPaths=**} {
+      allow read:  if true;
+      allow write: if isAdmin();
+    }
+
+    // Imagens de banners e anúncios — leitura pública, escrita apenas admin
+    match /banners/{allPaths=**} {
+      allow read:  if true;
+      allow write: if isAdmin();
+    }
+
+    match /bannerAds/{allPaths=**} {
+      allow read:  if true;
+      allow write: if isAdmin();
+    }
+
+    // Bloquear todo o resto por padrão
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

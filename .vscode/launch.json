@@ -1,0 +1,25 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "William Modas — debug",
+      "request": "launch",
+      "type": "dart",
+      "args": ["--dart-define-from-file=config.json"]
+    },
+    {
+      "name": "William Modas — profile",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "profile",
+      "args": ["--dart-define-from-file=config.json"]
+    },
+    {
+      "name": "William Modas — release",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "release",
+      "args": ["--dart-define-from-file=config.json"]
+    }
+  ]
+}

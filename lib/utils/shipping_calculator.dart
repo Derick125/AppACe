@@ -1,3 +1,5 @@
+/// Calcula o frete para entrega local baseado no bairro de destino.
+/// Cobre apenas os bairros da cidade atendida pela loja.
 class ShippingCalculator {
   static const List<String> bairrosPermitidos = [
     'Centro',
@@ -36,7 +38,7 @@ class ShippingCalculator {
       case 'Bairro Planalto Sabonet':
         return 25.0;
       default:
-        return 15.0;
+        return 15.0; // Bairro fora da lista — valor intermediário como fallback
     }
   }
 }

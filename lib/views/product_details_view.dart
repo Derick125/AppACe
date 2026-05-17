@@ -545,9 +545,18 @@ class _ReviewsSection extends ConsumerWidget {
                   comentario: comentarioC.text.trim(),
                   dataCriacao: DateTime.now(),
                 );
-                await ref
-                    .read(firebaseRepositoryProvider)
-                    .adicionarAvaliacao(produtoId, avaliacao);
+                try {
+                  await ref
+                      .read(firebaseRepositoryProvider)
+                      .adicionarAvaliacao(produtoId, avaliacao);
+                } catch (_) {
+                  if (context.mounted) {
+                    AppAlerts.showError(
+                      context,
+                      'Não foi possível publicar a avaliação. Tente novamente.',
+                    );
+                  }
+                }
               },
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.black,
@@ -567,7 +576,7 @@ class _ReviewsSection extends ConsumerWidget {
     final user = userAsync.value;
 
     return StreamBuilder<List<Avaliacao>>(
-      stream: ref.read(firebaseRepositoryProvider).getAvaliacoes(produtoId),
+      stream: ref.watch(firebaseRepositoryProvider).getAvaliacoes(produtoId),
       builder: (context, snapshot) {
         final avaliacoes = snapshot.data ?? [];
         final media = avaliacoes.isEmpty

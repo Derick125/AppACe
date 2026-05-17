@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'app_theme.dart';
 
+/// Exibe SnackBars padronizados (sucesso, erro, info, carrinho, status de pedido).
 class AppAlerts {
   static SnackBar _buildSnackBar({
     required String message,

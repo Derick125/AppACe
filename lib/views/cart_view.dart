@@ -233,6 +233,9 @@ class CartView extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      bottomNavigationBar: itens.isEmpty
+          ? null
+          : _buildFinalizarBar(context, ref, totalValor),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -303,22 +306,18 @@ class CartView extends ConsumerWidget {
           : Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 800),
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: ListView.builder(
-                        padding: const EdgeInsets.only(
-                          left: AppSpacing.xl,
-                          right: AppSpacing.xl,
-                          top: AppSpacing.xl,
-                          bottom: AppSpacing.xxxl,
-                        ),
-                        itemCount: itens.length,
-                        itemBuilder: (context, index) => _CartItemCard(item: itens[index]),
-                      ),
-                    ),
-                    _buildOrderSummary(context, ref, totalValor),
-                  ],
+                child: ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    AppSpacing.xl,
+                    AppSpacing.xl,
+                    AppSpacing.base,
+                  ),
+                  itemCount: itens.length + 1,
+                  itemBuilder: (context, index) {
+                    if (index < itens.length) return _CartItemCard(item: itens[index]);
+                    return _buildSummarySection(context, ref, totalValor);
+                  },
                 ),
               ),
             ),
@@ -372,121 +371,132 @@ class CartView extends ConsumerWidget {
     );
   }
 
-  Widget _buildOrderSummary(BuildContext context, WidgetRef ref, double total) {
+  Widget _buildSummarySection(BuildContext context, WidgetRef ref, double total) {
     final coupon = ref.watch(couponProvider);
     final desconto = coupon.discountAmount(total);
     final totalComDesconto = total - desconto;
 
     return Container(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.xl,
-        AppSpacing.lg,
-        AppSpacing.xl,
-        MediaQuery.of(context).padding.bottom > 0 ? 0 : AppSpacing.sm,
-      ),
+      margin: const EdgeInsets.only(top: AppSpacing.base),
+      padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.black.withValues(alpha: 0.06),
-            blurRadius: 20,
-            offset: const Offset(0, -8),
-          ),
-        ],
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(color: AppColors.border),
       ),
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Resumo do Pedido', style: AppTextStyles.titleLarge),
-            const SizedBox(height: AppSpacing.base),
-            // ── Seletor de pagamento ──
-            const _PaymentSelector(),
-            const SizedBox(height: AppSpacing.base),
-            // ── Campo de cupom ──
-            _CouponField(coupon: coupon),
-            const SizedBox(height: AppSpacing.base),
-            // ── Linhas de resumo ──
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Subtotal', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
-                Text(formatPrice(total), style: AppTextStyles.bodyMedium),
-              ],
-            ),
-            if (coupon.isApplied) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Cupom (${coupon.code} -${coupon.discountPercent.toStringAsFixed(0)}%)',
-                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.success),
-                  ),
-                  Text(
-                    '-${formatPrice(desconto)}',
-                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.success),
-                  ),
-                ],
-              ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Resumo do Pedido', style: AppTextStyles.titleLarge),
+          const SizedBox(height: AppSpacing.base),
+          const _PaymentSelector(),
+          const SizedBox(height: AppSpacing.base),
+          _CouponField(coupon: coupon),
+          const SizedBox(height: AppSpacing.base),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Subtotal',
+                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
+              Text(formatPrice(total), style: AppTextStyles.bodyMedium),
             ],
+          ),
+          if (coupon.isApplied) ...[
             const SizedBox(height: AppSpacing.sm),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Entrega', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
-                Text('Calculado no checkout', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
+                Text(
+                  'Cupom (${coupon.code} -${coupon.discountPercent.toStringAsFixed(0)}%)',
+                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.success),
+                ),
+                Text(
+                  '-${formatPrice(desconto)}',
+                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.success),
+                ),
               ],
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpacing.base),
-              child: Divider(height: 1),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Total', style: AppTextStyles.headlineMedium),
-                Text(formatPrice(totalComDesconto), style: AppTextStyles.headlineMedium),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: FilledButton.icon(
-                onPressed: () {
-                  final user = ref.read(currentUserProvider).value;
-                  if (user == null) return;
-
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (ctx) => _EnderecoSelectorSheet(
-                      userId: user.id,
-                      totalItems: totalComDesconto,
-                      onConfirm: (endereco, frete) {
-                        Navigator.pop(ctx);
-                        _finalizarPedido(context, ref, endereco, frete);
-                      },
-                    ),
-                  );
-                },
-                icon: const Icon(LucideIcons.check, color: AppColors.surface, size: 20),
-                label: Text(
-                  'Finalizar Pedido',
-                  style: AppTextStyles.titleLarge.copyWith(color: AppColors.surface),
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.black,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.base),
           ],
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Entrega',
+                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
+              Text('Calculado no checkout',
+                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
+            ],
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.base),
+            child: Divider(height: 1),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Total', style: AppTextStyles.headlineMedium),
+              Text(formatPrice(totalComDesconto), style: AppTextStyles.headlineMedium),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFinalizarBar(BuildContext context, WidgetRef ref, double total) {
+    final coupon = ref.watch(couponProvider);
+    final totalComDesconto = total - coupon.discountAmount(total);
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        AppSpacing.base,
+        AppSpacing.xl,
+        MediaQuery.of(context).padding.bottom > 0 ? 0 : AppSpacing.base,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.black.withValues(alpha: 0.06),
+            blurRadius: 20,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: SizedBox(
+          width: double.infinity,
+          height: 54,
+          child: FilledButton.icon(
+            onPressed: () {
+              final user = ref.read(currentUserProvider).value;
+              if (user == null) return;
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (ctx) => _EnderecoSelectorSheet(
+                  userId: user.id,
+                  totalItems: totalComDesconto,
+                  onConfirm: (endereco, frete) {
+                    Navigator.pop(ctx);
+                    _finalizarPedido(context, ref, endereco, frete);
+                  },
+                ),
+              );
+            },
+            icon: const Icon(LucideIcons.check, color: AppColors.surface, size: 20),
+            label: Text(
+              'Finalizar Pedido',
+              style: AppTextStyles.titleLarge.copyWith(color: AppColors.surface),
+            ),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.black,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
+            ),
+          ),
         ),
       ),
     );

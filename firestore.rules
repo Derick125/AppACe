@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // ── Usuários ──────────────────────────────────────────────────
+    match /users/{userId} {
+      allow read:   if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) || isAdmin();
+      allow delete: if isAdmin();
+
+      // Endereços
+      match /enderecos/{enderecoId} {
+        allow read, write: if isOwner(userId);
+        allow delete:      if isAdmin();
+      }
+    }
+
+    // ── Produtos ──────────────────────────────────────────────────
+    match /produtos/{produtoId} {
+      allow read:  if true;
+      allow write: if isAdmin();
+
+      // Avaliações
+      match /avaliacoes/{avaliacaoId} {
+        allow read:   if true;
+        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+        allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow delete: if (isSignedIn() && resource.data.userId == request.auth.uid)
+                      || isAdmin();
+      }
+    }
+
+    // ── Pedidos ───────────────────────────────────────────────────
+    match /pedidos/{pedidoId} {
+      allow create: if isSignedIn()
+                    && request.resource.data.userId == request.auth.uid;
+      allow read:   if isSignedIn()
+                    && (resource.data.userId == request.auth.uid || isAdmin());
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ── Cupons ────────────────────────────────────────────────────
+    match /cupons/{cupomId} {
+      allow read:  if true;
+      allow write: if isAdmin();
+    }
+
+    // ── Banners ───────────────────────────────────────────────────
+    match /banners/{bannerId} {
+      allow read:  if true;
+      allow write: if isAdmin();
+    }
+
+    match /bannerAds/{adId} {
+      allow read:  if true;
+      allow write: if isAdmin();
+    }
+  }
+}
